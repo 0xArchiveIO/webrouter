@@ -28,7 +28,7 @@ from web_router.mcp.shaping import render, shape_research
 from web_router.mcp.tools import WebRouterTools
 from web_router.types import ResearchResponse
 
-TOOL_LIST_BUDGET = 27_010  # +190: `search`'s `index`, nine vertical indexes by name
+TOOL_LIST_BUDGET = 27_430  # +420: `web_run` asks for the whole task in one request, so agents stop splitting research
 """Bytes of compact JSON the whole tool list may take with every backend configured -- about 6.6k tokens.
 
 It was 31,051 (about 7.8k tokens) before descriptions were cut down and the
@@ -41,6 +41,8 @@ arguments take it from 26,666 to 26,767, and Apify's name in the ``search`` and 
 The document parsers ``liteparse`` and ``llamaparse`` in ``extract``'s ``provider`` list bring it to 26,790.
 ``search``'s ``index``, its nine names and a five-word description, brings it to 26,987 (27,006 as first
 recorded), and Jina and Oxylabs in ``search``'s ``provider`` list to 27,004.
+``web_run``'s description asking for the whole task in one request, and the status tools naming it as a
+starter, take it to about 27,408.
 """
 
 TOOL_BUDGET = 2_850
