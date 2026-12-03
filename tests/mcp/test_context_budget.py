@@ -28,7 +28,7 @@ from web_router.mcp.shaping import render, shape_research
 from web_router.mcp.tools import WebRouterTools
 from web_router.types import ResearchResponse
 
-TOOL_LIST_BUDGET = 27_430  # +420: `web_run` asks for the whole task in one request, so agents stop splitting research
+TOOL_LIST_BUDGET = 27_416  # +194: `web_run` asks for one thing per call and to check research reports
 """Bytes of compact JSON the whole tool list may take with every backend configured -- about 6.6k tokens.
 
 It was 31,051 (about 7.8k tokens) before descriptions were cut down and the
@@ -42,7 +42,8 @@ The document parsers ``liteparse`` and ``llamaparse`` in ``extract``'s ``provide
 ``search``'s ``index``, its nine names and a five-word description, brings it to 26,987 (27,006 as first
 recorded), and Jina and Oxylabs in ``search``'s ``provider`` list to 27,004.
 ``web_run``'s description asking for the whole task in one request, and the status tools naming it as a
-starter, take it to about 27,408.
+starter, take it to 27,185; asking for one thing per call and to check a research report against its
+sources, to 27,379.
 """
 
 TOOL_BUDGET = 2_850
