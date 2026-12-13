@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -54,3 +55,24 @@ def test_a_changed_shipped_model_stops_publication(release: tuple[Path, Path, Pa
     (output / "stage2.json").write_bytes(b"{}\n")
     with pytest.raises(ValueError, match="stage2 file does not match its manifest checksum"):
         importer.import_release(source, "0.1.1", [])
+
+
+def test_a_staged_provider_file_is_read_back_before_publication(
+    release: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A provider file that differs from the checksum its staged manifest names is never published."""
+    source, output, table = release
+    importer.import_release(source, "0.1.1", [], table)
+    before = {path.name: path.read_bytes() for path in output.iterdir()}
+    write = importer.write_release
+
+    def corrupting(*args: Any, **kwargs: Any) -> list[str]:
+        written = write(*args, **kwargs)
+        staged = kwargs["destination"] / PROVIDER_FILE
+        staged.write_bytes(staged.read_bytes() + b" ")
+        return written
+
+    monkeypatch.setattr(importer, "write_release", corrupting)
+    with pytest.raises(ValueError, match="staged provider_table file does not match"):
+        importer.import_release(source, "0.1.1", [], table)
+    assert {path.name: path.read_bytes() for path in output.iterdir()} == before

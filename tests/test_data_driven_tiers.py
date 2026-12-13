@@ -3,7 +3,9 @@ the best quality for its cost with no budget, the best that fits under one, and 
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
+from importlib import resources
 from typing import Any
 
 import pytest
@@ -12,9 +14,11 @@ from web_router import RouteRequest
 from web_router.exceptions import ConfigurationError
 from web_router.routing.contract import Budget, Candidate
 from web_router.routing.data_driven import DataDrivenRouter
-from web_router.routing.data_driven.methods import checked_row, shipped_methods
+from web_router.routing.data_driven.methods import checked_row, checked_rows, shipped_methods
 from web_router.routing.data_driven.stage2 import checked_stage2
 from web_router.routing.entry_names import candidate_id
+
+SHIPPED = resources.files("web_router").joinpath("data", "data_driven")
 
 RESEARCH = "Write a detailed report comparing every major cloud provider's GPU pricing over the past three years"
 SITE = "https://www.cpsc.gov/Recalls"
@@ -234,7 +238,19 @@ def test_a_cost_p90_is_required_for_browse_rows_at_or_above_the_mean_and_refused
         checked_row(row)
 
 
-def test_every_shipped_browse_row_is_held_to_its_90th_percentile_cost() -> None:
-    rows = shipped_methods().of("browse")
-    assert rows and all(row.cost_p90 is not None and row.budget_cost == row.cost_p90 >= row.cost for row in rows)
-    assert all(row.budget_cost == row.cost for row in shipped_methods().of("research"))
+def test_every_shipped_browse_tier_is_priced_at_the_delivered_90th_percentile_cost() -> None:
+    """Against the shipped file itself: each browse tier's measured cost is its delivered ``cost_p90``, over its mean,
+    and no other method is priced by the router."""
+    raw = json.loads(SHIPPED.joinpath("method_table.json").read_bytes())["rows"]
+    delivered = {("browse", row["provider"], row["mode"]): row for row in raw if row["method"] == "browse"}
+    costs = shipped_methods().measured_costs
+    assert delivered and set(costs) == set(delivered)
+    assert all(costs[key] == row["cost_p90"] > row["cost"] for key, row in delivered.items())
+
+
+def test_two_rows_for_one_browse_tier_are_refused() -> None:
+    """Otherwise the tier would be priced by whichever row came last."""
+    row = {"method": "browse", "provider": "x", "effort": None, "mode": "m", "quality": 0.5, "cost": 0.05}
+    row |= {"latency": 10.0, "cost_p90": 0.1}
+    with pytest.raises(ConfigurationError, match=r"browse:x:m.*more than one row"):
+        checked_rows([{**row, "arm": "x.m@a"}, {**row, "arm": "x.m@b", "cost_p90": 0.2}])

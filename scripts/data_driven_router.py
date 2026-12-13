@@ -9,7 +9,7 @@ and ``artifacts/router1.json``, and for a release with a search-or-research mode
    and writes what it returned to ``tests/data/data_driven/golden.jsonl.gz`` (:mod:`scripts.data_driven_replay`);
 2. copies the table to ``src/web_router/data/data_driven/tool_table.json`` and the model to ``stage2.json``, and
    writes ``manifest.json`` beside them, with the version, each file's checksum and the delivered training-source
-   metadata. A delivery with no model keeps the shipped one, checked against its checksum;
+   metadata. A delivery with no model keeps the shipped one, checked against its checksum, and step 1 replays it;
 3. with ``LOOKUP``, the delivered lookup table, writes ``provider_table.json``: each search row web-router can
    run as measured, by candidate id (:mod:`scripts.data_driven_providers`), named in the manifest by checksum.
    Without it the shipped provider table stays. ``VERSION`` is the delivered table's own; to refresh the provider
@@ -67,6 +67,7 @@ from web_router.constants_data_driven import (
     DATA_DRIVEN_SCHEMA,
 )
 from web_router.routing.data_driven.methods import METHOD_ENTRY, checked_rows
+from web_router.routing.data_driven.providers import checked_points
 from web_router.routing.data_driven.stage2 import STAGE2_ENTRY, checked_stage2
 from web_router.routing.data_driven.table import checked_table
 
@@ -84,22 +85,31 @@ __all__ = [
     "golden_rows",
     "import_release",
     "main",
+    "release_model",
     "write_release",
 ]
 
 
-def golden_rows(source: Path) -> list[list[Any]]:
-    """Each fixed request with what the training code gives it, with the delivered model loaded when there is one.
+def release_model(source: Path, folder: Path = DATA) -> Path | None:
+    """The model the release will ship: the delivered one, else the shipped one an import keeps; ``None`` for none.
+
+    The shipped model is the delivered file copied byte for byte, so the training code loads it as delivered.
+    """
+    if (source / SOURCE_STAGE2).is_file():
+        return source / SOURCE_STAGE2
+    named = shipped(folder).get(STAGE2_ENTRY)
+    return folder / named["file"] if isinstance(named, dict) and isinstance(named.get("file"), str) else None
+
+
+def golden_rows(source: Path, model: Path | None = None) -> list[list[Any]]:
+    """Each fixed request with what the training code gives it, with ``model`` loaded when there is one.
 
     A row holds the tool table's feature values and method; with a model, also the model's feature values, its
     research score and the method the training code routes the request to (:mod:`scripts.data_driven_replay`).
     """
     sys.path.insert(0, str(source))
     features = importlib.import_module("webrouter.features")
-    model = source / SOURCE_STAGE2
-    router = importlib.import_module("webrouter.router1").Router1.load(
-        source / SOURCE_TABLE, stage2_path=model if model.is_file() else None
-    )
+    router = importlib.import_module("webrouter.router1").Router1.load(source / SOURCE_TABLE, stage2_path=model)
     stage2 = router.stage2
     stage2_features = None if stage2 is None else importlib.import_module("webrouter.stage2_features")
     rows = []
@@ -163,6 +173,8 @@ def staged_check(staged: Path, version: str, rows: list[list[Any]]) -> list[str]
     table = checked_table(version, staged_json("tool_table", manifest["tool_table"], staged))
     if METHOD_ENTRY in manifest:
         checked_rows(staged_json(METHOD_ENTRY, manifest[METHOD_ENTRY], staged, DATA)["rows"])
+    if PROVIDER_ENTRY in manifest:
+        checked_points(staged_json(PROVIDER_ENTRY, manifest[PROVIDER_ENTRY], staged, DATA)["search"])
     stage2 = None
     if STAGE2_ENTRY in manifest:
         stage2 = checked_stage2(staged_json(STAGE2_ENTRY, manifest[STAGE2_ENTRY], staged, DATA))
@@ -225,7 +237,7 @@ def main() -> int:
     parser.add_argument("--lookup", type=Path, help="the delivered lookup table, to rebuild the provider table")
     parser.add_argument("--methods", type=Path, help="the delivered method table, to replace the shipped one")
     args = parser.parse_args()
-    rows = golden_rows(args.source.resolve())
+    rows = golden_rows(args.source.resolve(), release_model(args.source.resolve()))
     wrong = import_release(args.source.resolve(), args.version, rows, args.lookup, args.methods)
     for line in wrong[:SHOWN]:
         print(line, file=sys.stderr)

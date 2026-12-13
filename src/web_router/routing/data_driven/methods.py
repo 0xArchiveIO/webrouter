@@ -20,6 +20,7 @@ from web_router.constants_data_driven import (
     DATA_DRIVEN_MANIFEST_FILE,
     DATA_DRIVEN_TIERED,
     MSG_DATA_DRIVEN_METHOD_ROW,
+    MSG_DATA_DRIVEN_METHOD_RUN,
     MSG_DATA_DRIVEN_METHOD_TABLE,
     MSG_DATA_DRIVEN_POINT_ID,
     MSG_DATA_DRIVEN_UNREADABLE,
@@ -125,11 +126,17 @@ def checked_row(row: Mapping[str, Any]) -> MethodRow:
 
 
 def checked_rows(rows: Iterable[Mapping[str, Any]]) -> tuple[MethodRow, ...]:
-    """Every row as a :class:`MethodRow`, an arm named twice refused."""
+    """Every row as a :class:`MethodRow`, refused when an arm is named twice or two rows measure one run.
+
+    A run is a method, backend, mode and effort: two rows for one would price and rank it by whichever comes last.
+    """
     checked = tuple(checked_row(row) for row in rows)
     arms = [row.point.id for row in checked]
     if repeated := sorted({arm for arm in arms if arms.count(arm) > 1}):
         raise ConfigurationError(MSG_DATA_DRIVEN_METHOD_TABLE.format(why=MSG_DATA_DRIVEN_POINT_ID.format(ids=repeated)))
+    runs = [f"{row.id}" + (f" at effort {row.effort!r}" if row.effort else "") for row in checked]
+    if twice := sorted({run for run in runs if runs.count(run) > 1}):
+        raise ConfigurationError(MSG_DATA_DRIVEN_METHOD_TABLE.format(why=MSG_DATA_DRIVEN_METHOD_RUN.format(runs=twice)))
     return checked
 
 

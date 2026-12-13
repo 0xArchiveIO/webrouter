@@ -453,6 +453,8 @@ backends have one tier each. The rows are ranked by measured quality and cost:
 - **Under a budget:** the best quality whose measured cost fits the budget left. Pass a budget to spend more
   of it on quality. Browse is billed per step, so a browse tier is held to the 90th percentile of its measured
   cost per run, not its mean: Browser Use's tiers fit at $0.095, $0.12 and $0.33 (means $0.049, $0.068, $0.19).
+  That is checked before the run, not a ceiling: a run past its 90th percentile is billed what it took, and the
+  budget counts the reported bill when the run ends.
 - **`prefer`:** `cheap` and `fast` walk the cost and speed lines as for search. The rows carry no confidence
   interval, so each is given the 3.3 points the provider table's search rows measured.
 

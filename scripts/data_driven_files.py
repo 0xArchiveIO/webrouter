@@ -32,8 +32,14 @@ MSG_STAGED_CHECKSUM = "the staged {entry} file does not match the checksum its m
 WHAT = {STAGE2_ENTRY: "search-or-research model", METHOD_ENTRY: "method table"}
 
 
-def _sha256(content: bytes) -> str:
+def sha256(content: bytes) -> str:
+    """A release file's checksum, as its manifest entry names it."""
     return hashlib.sha256(content).hexdigest()
+
+
+def matches(path: Path, entry: dict[str, Any]) -> bool:
+    """Whether ``path`` holds the file ``entry`` names: the one checksum rule every import path checks by."""
+    return path.is_file() and sha256(path.read_bytes()) == entry.get("sha256")
 
 
 def stage2_entry(content: bytes) -> dict[str, Any]:
@@ -43,7 +49,7 @@ def stage2_entry(content: bytes) -> dict[str, Any]:
         ConfigurationError: for a model the router would refuse.
     """
     model = checked_stage2(json.loads(content))
-    return {"file": STAGE2_FILE, "sha256": _sha256(content), "features": len(model.features), "terms": len(model.terms)}
+    return {"file": STAGE2_FILE, "sha256": sha256(content), "features": len(model.features), "terms": len(model.terms)}
 
 
 def method_entry(content: bytes) -> dict[str, Any]:
@@ -62,7 +68,7 @@ def method_entry(content: bytes) -> dict[str, Any]:
     if not isinstance(data.get("measured"), str) or not data["measured"]:
         raise ValueError(MSG_METHODS_SHAPE.format(why="it has no `measured` label"))
     checked_rows(data["rows"])
-    return {"file": METHOD_FILE, "sha256": _sha256(content), "measured": data["measured"]}
+    return {"file": METHOD_FILE, "sha256": sha256(content), "measured": data["measured"]}
 
 
 def delivered(source: Path, methods: Path | None) -> dict[str, tuple[dict[str, Any], bytes]]:
@@ -97,8 +103,7 @@ def staged_json(entry_name: str, entry: dict[str, Any], *folders: Path) -> Any:
     for folder in folders:
         path = folder / entry["file"]
         if path.is_file():
-            content = path.read_bytes()
-            if _sha256(content) != entry["sha256"]:
+            if not matches(path, entry):
                 raise ValueError(MSG_STAGED_CHECKSUM.format(entry=entry_name))
-            return json.loads(content)
+            return json.loads(path.read_bytes())
     raise ValueError(MSG_STAGED_CHECKSUM.format(entry=entry_name))

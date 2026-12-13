@@ -140,7 +140,7 @@ def test_main_takes_the_method_table(
 ) -> None:
     source, output, _ = release
     methods = _delivered(tmp_path, SEARCH, BROWSE)
-    monkeypatch.setattr(importer, "golden_rows", lambda source: [])
+    monkeypatch.setattr(importer, "golden_rows", lambda source, model: [])
     argv = ["data-driven-router", "--source", str(source), "--version", "0.1.1", "--methods", str(methods)]
     monkeypatch.setattr(importer.sys, "argv", argv)
     assert importer.main() == 0

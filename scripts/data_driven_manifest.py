@@ -7,13 +7,13 @@ manifest keeps the table's own beside it.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
+from scripts.data_driven_files import matches, sha256
 from scripts.data_driven_providers import provider_table
 from web_router.constants_data_driven import DATA_DRIVEN_MANIFEST_FILE
 from web_router.routing.data_driven.providers import checked_points
@@ -73,7 +73,7 @@ def tool_entry(table: bytes) -> dict[str, Any]:
     counts = [entry["examples"] for entry in provenance["sources"]]
     if any(type(count) is not int or count < 0 for count in counts) or sum(counts) != requests:
         raise ValueError(MSG_SOURCE_COUNTS)
-    return {"file": TABLE_FILE, "sha256": hashlib.sha256(table).hexdigest(), "requests": requests, **provenance}
+    return {"file": TABLE_FILE, "sha256": sha256(table), "requests": requests, **provenance}
 
 
 def _numbers(version: object) -> tuple[int, int, int] | None:
@@ -115,7 +115,7 @@ def provider_entry(lookup: Path, destination: Path) -> dict[str, Any]:
     checked_points(providers["search"])
     content = (json.dumps(providers, indent=2) + "\n").encode("utf-8")
     (destination / PROVIDER_FILE).write_bytes(content)
-    return {"file": PROVIDER_FILE, "sha256": hashlib.sha256(content).hexdigest(), "measured": providers["measured"]}
+    return {"file": PROVIDER_FILE, "sha256": sha256(content), "measured": providers["measured"]}
 
 
 def carried(before: dict[str, Any], folder: Path) -> dict[str, Any] | None:
@@ -130,7 +130,7 @@ def carried(before: dict[str, Any], folder: Path) -> dict[str, Any] | None:
     name = entry.get("file") if isinstance(entry, dict) else None
     if not isinstance(name, str) or not (folder / name).is_file():
         raise ValueError(MSG_PROVIDER_GONE.format(file=name))
-    if hashlib.sha256((folder / name).read_bytes()).hexdigest() != entry.get("sha256"):
+    if not matches(folder / name, entry):
         raise ValueError(MSG_PROVIDER_CHECKSUM)
     return dict(entry)
 
@@ -149,7 +149,7 @@ def carried_entries(before: dict[str, Any], folder: Path, brought: Collection[st
         name = named.get("file") if isinstance(named, dict) else None
         if not isinstance(name, str) or not (folder / name).is_file():
             raise ValueError(MSG_ENTRY_GONE.format(entry=entry, file=name))
-        if hashlib.sha256((folder / name).read_bytes()).hexdigest() != named.get("sha256"):
+        if not matches(folder / name, named):
             raise ValueError(MSG_ENTRY_CHECKSUM.format(entry=entry))
         kept[entry] = dict(named)
     return kept

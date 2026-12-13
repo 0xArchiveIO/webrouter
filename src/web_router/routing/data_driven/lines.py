@@ -75,6 +75,18 @@ def budgeted(req: RouteRequest) -> bool:
     return req.budget is not None and req.budget.max_cost_usd is not None
 
 
+def runnable(req: RouteRequest, rows: Sequence[MethodRow]) -> list[MethodRow]:
+    """The rows the call can run, whatever they cost: shown as a measured candidate at the row's mode, and with a
+    median latency within the time limit. The tier fit and the half-budget check both judge these rows."""
+    shown = {(c.tool, c.provider, c.mode) for c in req.candidates if c.measured}
+    limit = req.budget.time_limit_s if req.budget is not None else None
+    return [
+        row
+        for row in rows
+        if (row.method, row.provider, row.mode) in shown and (limit is None or row.point.p50_s <= limit)
+    ]
+
+
 def tier_rows(req: RouteRequest, rows: Sequence[MethodRow], prefer: Prefer | None) -> list[MethodRow]:
     """The measured rows of one method the call can run, in ``prefer``'s order: with none or ``accurate``, from the
     knee down with no budget (the best quality for its cost), or from the best that fits under one.
@@ -83,15 +95,7 @@ def tier_rows(req: RouteRequest, rows: Sequence[MethodRow], prefer: Prefer | Non
     when its :attr:`~.methods.MethodRow.budget_cost` is within the budget left and its median latency within the
     time limit.
     """
-    shown = {(c.tool, c.provider, c.mode) for c in req.candidates if c.measured}
     cap = req.budget.max_cost_usd if req.budget is not None else None
-    limit = req.budget.time_limit_s if req.budget is not None else None
-    fits = {
-        row.point.id: row
-        for row in rows
-        if (row.method, row.provider, row.mode) in shown
-        and (cap is None or row.budget_cost <= cap)
-        and (limit is None or row.point.p50_s <= limit)
-    }
+    fits = {row.point.id: row for row in runnable(req, rows) if cap is None or row.budget_cost <= cap}
     points = [row.point for row in fits.values()]
     return [fits[point.id] for point in ranked(points, prefer, best_first=budgeted(req))]

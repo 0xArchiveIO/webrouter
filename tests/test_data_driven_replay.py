@@ -2,51 +2,31 @@
 
 from __future__ import annotations
 
+import copy
+import gzip
+import json
 from typing import Any
 
 import pytest
 
 from scripts import data_driven_router as importer
-from web_router.routing.data_driven.browse_rule import browse_rule
-from web_router.routing.data_driven.features import featurize
-from web_router.routing.data_driven.stage2 import shipped_stage2
-from web_router.routing.data_driven.stage2_features import featurize_stage2
 from web_router.routing.data_driven.table import shipped_table
 
-PROMPTS = (
-    "write a report on EV battery supply chains",
-    "what is the capital of France",
-    "open https://cpsc.gov/Recalls and find the recall for strollers",
-    "extract the table from https://example.com/prices/2024/q3/item-123.html",
-)
+GOLDEN = [json.loads(line) for line in gzip.decompress(importer.GOLDEN.read_bytes()).decode("utf-8").splitlines()]
+"""What the training code itself gave each fixed request: the rows are its output, not web-router's."""
+FINAL = ("research", "search", "browse", "extract")
+PROMPTS = tuple(next(row[0] for row in GOLDEN if row[5] == method) for method in FINAL)
+"""The first golden request the training code routed to each final method."""
 
 
 def _row(prompt: str) -> list[Any]:
-    """The golden row web-router's own code gives ``prompt``: what a faithful training run would have written."""
-    table, model = shipped_table(), shipped_stage2()
-    assert model is not None
-    counts = table.row(prompt).counts
-    tool = max(counts, key=counts.__getitem__)
-    values = featurize_stage2(prompt, model.features)
-    if tool == "extract" and browse_rule(prompt):
-        final = "browse"
-    elif tool in ("search", "research"):
-        final = "research" if model.research(prompt) else "search"
-    else:
-        final = tool
-    return [
-        prompt,
-        featurize(prompt, table.features),
-        tool,
-        [values[name] for name in model.features],
-        model.p_research(prompt),
-        final,
-    ]
+    """A copy of the golden row the training code wrote for ``prompt``."""
+    return copy.deepcopy(next(row for row in GOLDEN if row[0] == prompt))
 
 
 def test_the_replay_accepts_rows_that_match_the_model_and_the_browse_rule() -> None:
     rows = [_row(prompt) for prompt in PROMPTS]
-    assert {row[5] for row in rows} >= {"research", "search", "browse", "extract"}
+    assert [row[5] for row in rows] == list(FINAL)
     assert importer.differences(rows) == []
 
 

@@ -157,13 +157,30 @@ def test_a_delivery_with_no_model_keeps_the_shipped_one(release: tuple[Path, Pat
 
 def test_golden_rows_replay_the_delivered_model_with_the_training_code(training_code: Path) -> None:
     _deliver_model(training_code, _model(features=["words", "length"]))
-    rows = importer.golden_rows(training_code)
+    rows = importer.golden_rows(training_code, importer.release_model(training_code))
     loaded = sys.modules["webrouter.router1"].LOADED
     assert loaded == [training_code / importer.SOURCE_STAGE2]
     by_prompt = {row[0]: row for row in rows}
     report = next(prompt for prompt in by_prompt if "report" in prompt)
     assert by_prompt[report][2:] == ["search", [str(len(report))] * 2, 0.75, "research"]
     assert all(len(row) == 6 for row in rows)
+
+
+def test_a_delivery_with_no_model_replays_the_shipped_one(training_code: Path, tmp_path: Path) -> None:
+    """A method-table refresh keeps the shipped model, so its golden rows replay that model, not the table alone."""
+    folder = tmp_path / "release"
+    folder.mkdir()
+    content = (json.dumps(_model()) + "\n").encode()
+    (folder / STAGE2_FILE).write_bytes(content)
+    named = {"file": STAGE2_FILE, "sha256": hashlib.sha256(content).hexdigest()}
+    (folder / importer.DATA_DRIVEN_MANIFEST_FILE).write_text(json.dumps({"stage2": named}), encoding="utf-8")
+    model = importer.release_model(training_code, folder)
+    assert model == folder / STAGE2_FILE
+    rows = importer.golden_rows(training_code, model)
+    assert [model] == sys.modules["webrouter.router1"].LOADED
+    assert all(len(row) == 6 for row in rows)
+    _deliver_model(training_code, _model())
+    assert importer.release_model(training_code, folder) == training_code / importer.SOURCE_STAGE2
 
 
 def test_golden_rows_of_a_delivery_with_no_model_hold_the_table_alone(training_code: Path) -> None:

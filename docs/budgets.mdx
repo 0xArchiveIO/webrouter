@@ -78,7 +78,7 @@ a router, `response.decision` lists each with its estimate and seconds, and
 | `extract` | none | `deepseek`, $0.00075 a page | Keyless Nimble, Tavily, Firecrawl and Keenable report $0, but a cost cap checks them at their keyed price, $0.001, $0.008, $0.005 and $0.004 a page; keyless Jina is free at 20 requests a minute but billed by tokens with a key, so a cost cap skips it |
 | `answer` | none | `perplexity`, about $0.0012 (measured) | Then Brave ($0.004 plus tokens, a floor a cap skips), Exa and You.com ($0.005) |
 | `research` | none | `parallel`, $0.005 a run at `effort="low"` | Nimble at its default and at `max`, and You.com, have no known price; Perplexity is billed by tokens |
-| `browse` | none | `browser-use`, $0.01 a task plus steps | A direct call with the data-driven router sees only the list-price floor. A data-driven plan can use the [measured cost per run](#cheapest-first-under-a-cost-cap) |
+| `browse` | none | `browser-use`, $0.01 a task plus steps | A direct call with the data-driven router sees only the list-price floor, unless its `route_tools` includes `browse`. A data-driven plan can use the [measured cost per run](#cheapest-first-under-a-cost-cap) |
 | `open_browser` | `local` (your own Chromium) | `steel` and `hyperbrowser`, $0.10 an hour | Per minute of the session's `timeout`; Anchor's $0.05 is a floor ($0.01 a browser on top), so a cost cap skips it |
 | `live_data` | none | `nimble`, $0.003 a run | Never routed or capped by a budget |
 
@@ -169,9 +169,16 @@ budget check can use the router's [measured price for that tier](/smart-routing#
 
 For example, with `browse=True` and $0.25 left, a data-driven plan can admit the
 Browser Use tier whose 90th-percentile cost per run is $0.12. The $0.33 tier exceeds the cap.
-Direct method calls bypass the data-driven router. On the same client, a direct
-`browse()` checks Browser Use at its list price alone. That price is only a floor,
-so the same cap skips Browser Use.
+By default, direct method calls bypass the data-driven router: it declares
+`route_tools=()`. On the same client, a direct `browse()` then checks Browser Use
+at its list price alone. That price is only a floor, so the same cap skips
+Browser Use. Built with `route_tools=("browse",)`, the client asks the router
+about a direct `browse()` sent to `auto` too, and prices it at the same measured
+cost as a plan. A `browse()` pinned to a backend always uses the list alone.
+
+A measured cost is checked before the call; it is not a ceiling. Browser Use
+bills per step, so a run past its 90th percentile costs more than the tier was
+admitted at, and the budget counts what the backend reports when the run ends.
 
 Where no router orders the backends, the static order is
 ranked by measured accuracy, and backends within the method's noise floor of
