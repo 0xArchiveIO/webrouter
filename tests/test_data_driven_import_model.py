@@ -185,6 +185,16 @@ def test_a_delivery_with_no_model_replays_the_shipped_one(training_code: Path, t
     assert importer.release_model(training_code, folder) == training_code / importer.SOURCE_STAGE2
 
 
+def test_a_kept_model_needs_the_training_codes_stage2_features(training_code: Path, tmp_path: Path) -> None:
+    """Replaying the model takes the delivery's ``stage2_features.py``: its absence is named before anything runs."""
+    (training_code / importer.SOURCE_STAGE2_FEATURES).unlink()
+    model = tmp_path / STAGE2_FILE
+    model.write_text(json.dumps(_model()), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"stage2_features\.py, which the delivery does not have"):
+        importer.golden_rows(training_code, model)
+    assert len(importer.golden_rows(training_code)[0]) == 3, "a release with no model needs no model code"
+
+
 def test_golden_rows_of_a_delivery_with_no_model_hold_the_table_alone(training_code: Path) -> None:
     rows = importer.golden_rows(training_code)
     assert sys.modules["webrouter.router1"].LOADED == [None]

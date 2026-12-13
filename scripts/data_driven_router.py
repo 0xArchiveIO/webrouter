@@ -3,7 +3,8 @@
 
 ``SOURCE`` is the folder a training run delivers: a ``webrouter`` package with ``features.py``, ``router1.py``
 and ``artifacts/router1.json``, and for a release with a search-or-research model, ``stage2_features.py`` and
-``artifacts/router1_stage2.json``. This script
+``artifacts/router1_stage2.json``. A delivery that keeps the shipped model leaves out ``router1_stage2.json`` but
+still brings ``stage2_features.py``: the training code that replays the model. This script
 
 1. runs that code on the fixed requests of :mod:`scripts.data_driven_prompts`, with the delivered model loaded,
    and writes what it returned to ``tests/data/data_driven/golden.jsonl.gz`` (:mod:`scripts.data_driven_replay`);
@@ -75,7 +76,12 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT.joinpath("src", "web_router", *DATA_DRIVEN_DATA_DIR)
 GOLDEN = ROOT / "tests" / "data" / "data_driven" / "golden.jsonl.gz"
 SOURCE_TABLE = Path("webrouter") / "artifacts" / "router1.json"
+SOURCE_STAGE2_FEATURES = Path("webrouter") / "stage2_features.py"
 SHOWN = 10
+MSG_NO_STAGE2_CODE = (
+    "the release ships a search-or-research model, so the golden rows replay it with the training code's {path}, "
+    "which the delivery does not have; deliver it, even when the model itself is kept"
+)
 __all__ = [
     "MSG_NO_MODEL_REPLAY",
     "MSG_NO_MODEL_SHIPPED",
@@ -108,6 +114,8 @@ def golden_rows(source: Path, model: Path | None = None) -> list[list[Any]]:
     A row holds the tool table's feature values and method; with a model, also the model's feature values, its
     research score and the method the training code routes the request to (:mod:`scripts.data_driven_replay`).
     """
+    if model is not None and not (source / SOURCE_STAGE2_FEATURES).is_file():
+        raise ValueError(MSG_NO_STAGE2_CODE.format(path=SOURCE_STAGE2_FEATURES))
     sys.path.insert(0, str(source))
     features = importlib.import_module("webrouter.features")
     router = importlib.import_module("webrouter.router1").Router1.load(source / SOURCE_TABLE, stage2_path=model)
