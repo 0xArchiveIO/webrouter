@@ -98,7 +98,8 @@ MCP_WEB_RUN_PROPERTIES: dict[str, dict[str, Any]] = {
     },
     "max_cost_usd": {
         **_MCP_COST_PROPERTY,
-        "description": "Caps this call, within the session's budget, in US dollars.",
+        "description": "Admits this call by estimated cost in US dollars, within the session's budget; "
+        "the final bill can exceed it.",
     },
     "time_limit_s": {**_MCP_TIME_PROPERTY, "description": "Caps this call's wait, within the session's budget."},
     "dry_run": {
@@ -112,21 +113,19 @@ MCP_BUDGET_START_PROPERTIES: dict[str, dict[str, Any]] = {
     "time_limit_s": {**_MCP_TIME_PROPERTY, "description": "The most seconds the task may run billed calls, from now."},
 }
 
-MCP_DESC_WEB_RUN = "By default a search. Set `max_cost_usd` to cap this call. `dry_run=true` previews the plan."
+_MCP_WEB_RUN_COST = (
+    "`max_cost_usd` admits it by estimated cost; the bill can exceed it. `dry_run=true` previews the plan."
+)
+MCP_DESC_WEB_RUN = "By default a search. " + _MCP_WEB_RUN_COST
 MCP_DESC_WEB_RUN_ROUTED = (
-    "Ask for one thing per call: {asks}. "
-    "The router chooses from the methods available here ({methods}). "
-    "Set `max_cost_usd` to cap this call. `dry_run=true` previews the plan."
+    "Ask for one thing per call: {asks}. The router chooses from the methods available here ({methods}). "
+    + _MCP_WEB_RUN_COST
 )
-MCP_DESC_WEB_RUN_SEARCH_ONLY = (
-    "A search: the router orders its backends. Set `max_cost_usd` to cap this call. `dry_run=true` previews the plan."
-)
+MCP_DESC_WEB_RUN_SEARCH_ONLY = "A search: the router orders its backends. " + _MCP_WEB_RUN_COST
 MCP_WEB_RUN_ASK_FACT = "a fact"
 MCP_WEB_RUN_ASK_PAGE = "a page"
 MCP_WEB_RUN_ASK_LIST = "a list or table compiled across sources"
-MCP_WEB_RUN_BROWSE_BILL = (
-    " Browse is admitted at its measured cost and billed per step, so a long run can bill more than the cap."
-)
+MCP_WEB_RUN_BROWSE_BILL = " Browse is billed per step, so a long run can bill more than `max_cost_usd`."
 MCP_DESC_WEB_RUN_UNAVAILABLE = "No method this router can run is served here."
 MCP_WEB_RUN_PROMPT_ROUTED = "One request in plain words, with any URL to start from."
 MCP_WEB_RUN_VERIFY = " Check a draft research report's key facts and entity against the pages it cites."

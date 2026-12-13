@@ -144,9 +144,9 @@ def test_browse_wording_says_a_bill_can_pass_the_cap(monkeypatch: pytest.MonkeyP
     monkeypatch.setenv(ENV_BROWSER_USE_API_KEY, "fake")
     monkeypatch.setenv(ENV_NIMBLE_API_KEY, "fake")
     routed = McpRouting(router="data-driven", router_config={"browse": True})
-    assert "bill more than the cap" in _listed(WebRouterTools(routing=routed))["web_run"].description
+    assert "bill more than `max_cost_usd`" in _listed(WebRouterTools(routing=routed))["web_run"].description
     plain = McpRouting(router="data-driven")
-    assert "bill more than the cap" not in _listed(WebRouterTools(routing=plain))["web_run"].description
+    assert "bill more than `max_cost_usd`" not in _listed(WebRouterTools(routing=plain))["web_run"].description
 
 
 def test_a_registered_override_of_a_builtin_name_is_not_held_to_the_builtins_methods(
@@ -170,3 +170,16 @@ def test_a_fallback_chain_offers_what_its_members_can_pick(monkeypatch: pytest.M
     tools = WebRouterTools(routing=McpRouting(router="fallback", router_config=chain))
     assert "browse" in eligible(tools.routing, tools.served)
     assert "answer" not in eligible(tools.routing, tools.served)
+
+
+@pytest.mark.parametrize("router", [None, "preferred", "data-driven"])
+def test_max_cost_usd_is_described_as_an_estimate_based_admission(
+    monkeypatch: pytest.MonkeyPatch, router: str | None
+) -> None:
+    """A provider's final bill can exceed the estimate a call was admitted at, so nothing calls it a cap."""
+    monkeypatch.setenv(ENV_NIMBLE_API_KEY, "fake")
+    config = {"prefer": "cheap"} if router == "preferred" else None
+    web_run = _listed(WebRouterTools(routing=McpRouting(router=router, router_config=config)))["web_run"]
+    field = web_run.input_schema["properties"]["max_cost_usd"]["description"]
+    for text in (web_run.description, field):
+        assert "estimated cost" in text and "can exceed" in text and "cap this call" not in text.lower()

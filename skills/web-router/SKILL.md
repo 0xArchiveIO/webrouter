@@ -88,8 +88,9 @@ Beside the ladder:
   lists eligible methods. Ask for one fact, page or compiled list per call.
   Browse can run without a research backend if the router enables it and
   this server serves browse with a configured backend.
-  Research and browse bill and take minutes. Set `max_cost_usd` to cap the
-  call and use `dry_run=true` to preview its plan. Poll the status tool named
+  Research and browse bill and take minutes. `max_cost_usd` admits a call by
+  its estimated cost, and the final bill can exceed it. Use `dry_run=true` to
+  preview a plan. Poll the status tool named
   in a pending result. Read a research report's cited URLs with `extract`
   to check its key facts and entity. If `extract` is unavailable, use
   another page reader or leave the claim unverified. A URL in a `web_run`

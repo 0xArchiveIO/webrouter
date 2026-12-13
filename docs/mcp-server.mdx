@@ -451,7 +451,8 @@ search, and the server instructions do not send every lookup through it. A
 router registered over a built-in name, or one loaded from a module, may pick
 any method. The planner offers the router only methods the server serves. Browse can run
 without a research backend when enabled and configured on a profile that serves it.
-Research and browse bill and take minutes. Set `max_cost_usd` to cap a call.
+Research and browse bill and take minutes. `max_cost_usd` admits a call by its
+estimated cost; a provider's final bill can exceed it.
 Browse is admitted at its measured cost and billed per step, so a long run can
 bill more than that cap; the budget counts the reported bill.
 Check a draft report's entity and key facts by reading the cited URLs with
@@ -986,7 +987,7 @@ are about 27 KB (some 6.6k tokens with a router that can pick research). So the 
 
 | Profile | Serves | With every key |
 | --- | --- | --- |
-| `slim` (default) | `search`, `extract`, `answer`, `research`, `research_status`, `fetch_raw`, `web_run`, `budget_start`, `budget_status`, and `load_env` when its switch is on | about 10.6 KB without a router, 10.9 KB with the data-driven router |
+| `slim` (default) | `search`, `extract`, `answer`, `research`, `research_status`, `fetch_raw`, `web_run`, `budget_start`, `budget_status`, and `load_env` when its switch is on | about 10.6 KB without a router, 11.0 KB with the data-driven router |
 | `full` | every tool: also the `browser_*` tools, `browse`, the live data tools and the data API tools, `call_data_api` among them | about 27 KB |
 
 With no key at all, the slim profile lists six tools: the ones that need a key
