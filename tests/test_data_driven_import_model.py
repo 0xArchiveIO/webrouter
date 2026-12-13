@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import sys
@@ -13,12 +14,13 @@ from typing import Any
 import pytest
 
 from scripts import data_driven_router as importer
-from scripts.data_driven_files import STAGE2_FILE
+from scripts.data_driven_files import METHOD_FILE, STAGE2_FILE
 from tests import test_data_driven_lookup_release as delivery_fixtures
 from web_router.exceptions import ConfigurationError
 from web_router.routing.data_driven.stage2 import checked_stage2
 
 release = delivery_fixtures.release
+GOLDEN = Path(__file__).parent / "data" / "data_driven" / "golden.jsonl.gz"
 SHIPPED = resources.files("web_router").joinpath("data", "data_driven")
 MODEL = {"features": ["words"], "intercept": 0.5, "onehot": {"words=<15": -2.0}, "terms": {"report": [1.0, 3.0]}}
 TRAINING_CODE = {
@@ -187,6 +189,26 @@ def test_golden_rows_of_a_delivery_with_no_model_hold_the_table_alone(training_c
     rows = importer.golden_rows(training_code)
     assert sys.modules["webrouter.router1"].LOADED == [None]
     assert all(len(row) == 3 for row in rows)
+
+
+def test_a_method_table_refresh_without_a_model_replays_the_carried_one_end_to_end(
+    release: tuple[Path, Path, Path], tmp_path: Path
+) -> None:
+    """The shipped model is kept, the golden rows replay it, and the replay check still holds for rows that do not."""
+    source, output, _ = release
+    shipped_model = _deliver_model(source, json.loads(SHIPPED.joinpath(STAGE2_FILE).read_bytes()))
+    golden = [json.loads(line) for line in gzip.decompress(GOLDEN.read_bytes()).decode("utf-8").splitlines()][:200]
+    assert importer.import_release(source, "0.1.1", golden) == []
+    (source / importer.SOURCE_STAGE2).unlink()
+    methods = tmp_path / "methods.json"
+    methods.write_bytes(SHIPPED.joinpath(METHOD_FILE).read_bytes())
+    assert importer.release_model(source) == output / STAGE2_FILE
+    assert len(golden) == 200 and all(len(row) == 6 for row in golden)
+    assert importer.import_release(source, "0.1.2", golden, methods=methods) == []
+    assert (output / STAGE2_FILE).read_bytes() == shipped_model
+    assert (output / METHOD_FILE).read_bytes() == methods.read_bytes()
+    table_only = [row[:3] for row in golden]
+    assert importer.import_release(source, "0.1.2", table_only, methods=methods) == [importer.MSG_NO_MODEL_REPLAY]
 
 
 def test_a_release_with_a_model_its_golden_rows_do_not_replay_is_refused(release: tuple[Path, Path, Path]) -> None:

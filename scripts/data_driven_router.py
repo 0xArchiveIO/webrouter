@@ -90,13 +90,14 @@ __all__ = [
 ]
 
 
-def release_model(source: Path, folder: Path = DATA) -> Path | None:
+def release_model(source: Path, folder: Path | None = None) -> Path | None:
     """The model the release will ship: the delivered one, else the shipped one an import keeps; ``None`` for none.
 
     The shipped model is the delivered file copied byte for byte, so the training code loads it as delivered.
     """
     if (source / SOURCE_STAGE2).is_file():
         return source / SOURCE_STAGE2
+    folder = DATA if folder is None else folder
     named = shipped(folder).get(STAGE2_ENTRY)
     return folder / named["file"] if isinstance(named, dict) and isinstance(named.get("file"), str) else None
 
