@@ -227,3 +227,13 @@ def test_a_release_with_a_model_its_golden_rows_do_not_replay_is_refused(release
     wrong = importer.import_release(source, "0.1.1", [["weather", ["other", "none", "no", "no", "no"], "search"]])
     assert wrong == [importer.MSG_NO_MODEL_REPLAY]
     assert not output.exists() or STAGE2_FILE not in _release_bytes(output)
+
+
+def test_the_import_help_names_the_model_code_a_kept_model_needs(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(importer.sys, "argv", ["data-driven-router", "--help"])
+    monkeypatch.setenv("COLUMNS", "400")
+    with pytest.raises(SystemExit):
+        importer.main()
+    assert "stage2_features.py whenever the release ships a model, a kept one included" in capsys.readouterr().out

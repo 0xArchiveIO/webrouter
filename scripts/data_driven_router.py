@@ -241,7 +241,14 @@ def import_release(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--source", type=Path, required=True, help="the delivered folder holding webrouter/")
+    parser.add_argument(
+        "--source",
+        type=Path,
+        required=True,
+        help="the delivered folder holding webrouter/: features.py, router1.py and artifacts/router1.json, and "
+        "stage2_features.py whenever the release ships a model, a kept one included; artifacts/router1_stage2.json "
+        "only for a new model",
+    )
     parser.add_argument("--version", required=True, help="the release's version, such as 0.2.0")
     parser.add_argument("--lookup", type=Path, help="the delivered lookup table, to rebuild the provider table")
     parser.add_argument("--methods", type=Path, help="the delivered method table, to replace the shipped one")
