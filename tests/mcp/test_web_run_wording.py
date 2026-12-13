@@ -14,6 +14,9 @@ from web_router.constants_mcp_context import ENV_MCP_TOOLS
 from web_router.constants_mcp_env import ENV_MCP_PROFILE
 from web_router.mcp.routing_config import McpRouting
 from web_router.mcp.tools import WebRouterTools
+from web_router.mcp.web_run_text import eligible
+from web_router.routing import registry
+from web_router.routing.contract import RouteDecision
 
 
 @pytest.fixture(autouse=True)
@@ -101,13 +104,69 @@ def test_research_without_extract_directs_citation_checks_to_another_reader(monk
     assert "another page reader" in description and "`extract`" not in description
 
 
-@pytest.mark.parametrize("dry_run", [True, False])
-async def test_static_search_cannot_be_previewed_or_run_when_hidden(
-    monkeypatch: pytest.MonkeyPatch,
-    dry_run: bool,
-) -> None:
+async def test_a_plan_for_a_hidden_method_is_shown_by_a_dry_run_and_never_run(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(ENV_MCP_TOOLS, "web_run")
     tools = WebRouterTools(routing=McpRouting())
     assert "No method" in _listed(tools)["web_run"].description
-    failed, message = await outcome(tools, "web_run", prompt="a fact", dry_run=dry_run)
+    plan = await ok_on(tools, "web_run", prompt="a fact", dry_run=True)
+    assert plan["tool"] == "search" and "planned search" in plan["not_served"]
+    failed, message = await outcome(tools, "web_run", prompt="a fact")
     assert failed and "planned search" in message
+
+
+async def test_a_served_plan_carries_no_not_served_note(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ENV_NIMBLE_API_KEY, "fake")
+    plan = await ok_on(WebRouterTools(routing=McpRouting()), "web_run", prompt="a fact", dry_run=True)
+    assert plan["tool"] == "search" and "not_served" not in plan
+
+
+@pytest.mark.parametrize("router", ["cheapest_first", "preferred"])
+def test_a_search_only_router_is_described_as_a_search_and_not_steered_to(
+    monkeypatch: pytest.MonkeyPatch, router: str
+) -> None:
+    monkeypatch.setenv(ENV_NIMBLE_API_KEY, "fake")
+    config = {"prefer": "cheap"} if router == "preferred" else None
+    tools = WebRouterTools(routing=McpRouting(router=router, router_config=config))
+    description = _listed(tools)["web_run"].description
+    assert description.startswith("A search") and "across sources" not in description and "a page" not in description
+    assert "Use `web_run`" not in tools.instructions()
+
+
+def test_a_data_driven_router_without_research_offers_no_cross_source_lists(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ENV_MCP_TOOLS, "web_run,search,extract")
+    monkeypatch.setenv(ENV_NIMBLE_API_KEY, "fake")
+    description = _listed(WebRouterTools(routing=McpRouting(router="data-driven")))["web_run"].description
+    assert "a fact or a page" in description and "across sources" not in description
+
+
+def test_browse_wording_says_a_bill_can_pass_the_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ENV_MCP_PROFILE, "full")
+    monkeypatch.setenv(ENV_BROWSER_USE_API_KEY, "fake")
+    monkeypatch.setenv(ENV_NIMBLE_API_KEY, "fake")
+    routed = McpRouting(router="data-driven", router_config={"browse": True})
+    assert "bill more than the cap" in _listed(WebRouterTools(routing=routed))["web_run"].description
+    plain = McpRouting(router="data-driven")
+    assert "bill more than the cap" not in _listed(WebRouterTools(routing=plain))["web_run"].description
+
+
+def test_a_registered_override_of_a_builtin_name_is_not_held_to_the_builtins_methods(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(ENV_NIMBLE_API_KEY, "fake")
+    monkeypatch.setitem(registry._CUSTOM_ROUTERS, "preferred", lambda **_: lambda req: RouteDecision())
+    tools = WebRouterTools(routing=McpRouting(router="preferred"))
+    assert "research" in eligible(tools.routing, tools.served)
+    assert "web_run" in _listed(tools)["research_status"].description
+
+
+def test_a_fallback_chain_offers_what_its_members_can_pick(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ENV_MCP_PROFILE, "full")
+    monkeypatch.setenv(ENV_BROWSER_USE_API_KEY, "fake")
+    monkeypatch.setenv(ENV_NIMBLE_API_KEY, "fake")
+    rules_only = McpRouting(router="fallback", router_config={"routers": ["rules"]})
+    tools = WebRouterTools(routing=rules_only)
+    assert set(eligible(tools.routing, tools.served)) == {"search", "extract", "research"}
+    chain = {"routers": ["rules", {"name": "data-driven", "browse": True}]}
+    tools = WebRouterTools(routing=McpRouting(router="fallback", router_config=chain))
+    assert "browse" in eligible(tools.routing, tools.served)
+    assert "answer" not in eligible(tools.routing, tools.served)

@@ -114,9 +114,18 @@ MCP_BUDGET_START_PROPERTIES: dict[str, dict[str, Any]] = {
 
 MCP_DESC_WEB_RUN = "By default a search. Set `max_cost_usd` to cap this call. `dry_run=true` previews the plan."
 MCP_DESC_WEB_RUN_ROUTED = (
-    "Ask for one thing per call: a fact, a page, or a list or table compiled across sources. "
+    "Ask for one thing per call: {asks}. "
     "The router chooses from the methods available here ({methods}). "
     "Set `max_cost_usd` to cap this call. `dry_run=true` previews the plan."
+)
+MCP_DESC_WEB_RUN_SEARCH_ONLY = (
+    "A search: the router orders its backends. Set `max_cost_usd` to cap this call. `dry_run=true` previews the plan."
+)
+MCP_WEB_RUN_ASK_FACT = "a fact"
+MCP_WEB_RUN_ASK_PAGE = "a page"
+MCP_WEB_RUN_ASK_LIST = "a list or table compiled across sources"
+MCP_WEB_RUN_BROWSE_BILL = (
+    " Browse is admitted at its measured cost and billed per step, so a long run can bill more than the cap."
 )
 MCP_DESC_WEB_RUN_UNAVAILABLE = "No method this router can run is served here."
 MCP_WEB_RUN_PROMPT_ROUTED = "One request in plain words, with any URL to start from."

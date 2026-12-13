@@ -246,7 +246,7 @@ class WebRouterTools:
         """The server's instructions, saying what the model can do about it when no key reached the server."""
         browser = MCP_TOOL_BROWSER_OPEN in self.served and playwright_installed()
         hidden = allowlist.unrunnable(self.served, browser=playwright_installed())
-        web_run = self.routing.router is not None and bool(web_run_text.eligible(self.routing, self.served))
+        web_run = web_run_text.chooses(self.routing, self.served)
         text = server_instructions(keyed=self.keyed(), remote=remote, browser=browser, hidden=hidden, web_run=web_run)
         return self.env.noted(text)
 

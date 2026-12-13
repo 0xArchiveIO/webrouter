@@ -33,8 +33,9 @@ from web_router.mcp.routing_config import McpRouting
 from web_router.mcp.tools import WebRouterTools
 from web_router.mcp.urls import screen
 
-SLIM_TOOL_LIST_BUDGET = 11_445
-"""Bytes of compact JSON for the slim list with every key, including the routed method and polling advice."""
+SLIM_TOOL_LIST_BUDGET = 11_000
+"""Bytes of compact JSON for the slim list with every key, including the routed method and polling advice: about
+10.6 KB with no router and 10.9 KB with the data-driven router, as ``docs/mcp-server.mdx`` says."""
 
 METADATA = "http://169.254.169.254/latest/meta-data/"
 CDP = "ws://127.0.0.1:9222/devtools"

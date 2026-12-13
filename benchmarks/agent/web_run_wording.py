@@ -1,4 +1,8 @@
-"""Print the MCP wording and a dry plan per fixed question, or a first-action prompt for a local model."""
+"""Print the MCP wording and the full dry plan per fixed question, or a first-action prompt for a local model.
+
+It runs each question on the slim profile, the default, which does not serve browse, and on the full one, which
+does, so the browse-enabled router is compared where browse can run as well as where it cannot.
+"""
 
 from __future__ import annotations
 
@@ -17,8 +21,10 @@ CASES = {
     "browse": "find the recall for strollers on https://www.cpsc.gov/Recalls",
 }
 CAP_USD = 1.0
+VOLATILE = ("decision_id", "router_ms")
+"""Decision fields that change on every run: left out, so a diff of two runs shows only what the revisions change."""
+PROFILES = ("slim", "full")
 SETTINGS = {
-    "WEB_ROUTER_MCP_PROFILE": "slim",
     "WEB_ROUTER_MCP_ROUTER": "data-driven",
     "WEB_ROUTER_MCP_ROUTER_CONFIG": '{"browse":true}',
     "NIMBLE_API_KEY": "offline-placeholder",
@@ -26,10 +32,10 @@ SETTINGS = {
 }
 
 
-async def compare(case: str | None) -> None:
+async def compare(case: str | None, profile: str) -> None:
     """Capture the same agent inputs and plans on either revision, without running any web tool."""
     with (
-        patch.dict(os.environ, SETTINGS, clear=True),
+        patch.dict(os.environ, {**SETTINGS, "WEB_ROUTER_MCP_PROFILE": profile}, clear=True),
         patch("web_router.routing.url_policy._answers", return_value=frozenset({"93.184.216.34"})),
     ):
         tools = WebRouterTools()
@@ -42,6 +48,7 @@ async def compare(case: str | None) -> None:
                 print(f"Each call has a USD {CAP_USD:.2f} cap. Give only your first tool name and arguments.")
                 print(CASES[case])
                 return
+            print(f"== profile {profile}")
             print(tools.instructions())
             for name in ("web_run", "research_status", "browse_status"):
                 if name in listed:
@@ -49,12 +56,21 @@ async def compare(case: str | None) -> None:
             print("prompt:", listed["web_run"].input_schema["properties"]["prompt"]["description"])
             for label, prompt in CASES.items():
                 plan = await tools.call("web_run", {"prompt": prompt, "dry_run": True, "max_cost_usd": CAP_USD})
-                print(f"{label}: {prompt}\n  {plan['tool']} (served={plan['tool'] in listed})")
+                decision = {k: v for k, v in plan.get("decision", {}).items() if k not in VOLATILE}
+                print(f"{label}: {prompt}\n  served={plan.get('tool') in listed}")
+                print("  " + json.dumps({**plan, "decision": decision}, sort_keys=True, default=str))
         finally:
             await tools.aclose()
+
+
+async def main(case: str | None, profile: str | None) -> None:
+    for each in (profile,) if profile else PROFILES:
+        await compare(case, each)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", choices=CASES)
-    asyncio.run(compare(parser.parse_args().case))
+    parser.add_argument("--profile", choices=PROFILES, help="one profile only; with --case, the default is slim")
+    args = parser.parse_args()
+    asyncio.run(main(args.case, args.profile or ("slim" if args.case else None)))

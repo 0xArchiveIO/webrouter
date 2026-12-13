@@ -444,10 +444,16 @@ Experimental, as routing is in the library.
 options and the backend order -- and the server runs it. Its description, its
 `prompt` argument and the server instructions depend on what the router can do.
 With no router, `web_run` plans a search. With a router, ask for one fact,
-page or compiled list per call. Its description lists eligible methods.
-The planner offers the router only methods the server serves. Browse can run
+page or compiled list per call. Its description lists eligible methods: those
+the server serves, with a backend, that the router can pick. A router that
+only orders search backends (`cheapest_first`, `preferred`) is described as a
+search, and the server instructions do not send every lookup through it. A
+router registered over a built-in name, or one loaded from a module, may pick
+any method. The planner offers the router only methods the server serves. Browse can run
 without a research backend when enabled and configured on a profile that serves it.
 Research and browse bill and take minutes. Set `max_cost_usd` to cap a call.
+Browse is admitted at its measured cost and billed per step, so a long run can
+bill more than that cap; the budget counts the reported bill.
 Check a draft report's entity and key facts by reading the cited URLs with
 `extract`. If the tool is unavailable, use another page reader or leave the
 claim unverified. A URL in a `web_run` prompt can still select search.
@@ -455,7 +461,9 @@ claim unverified. A URL in a `web_run` prompt can still select search.
 The result is the
 method's own tool output (`search`'s, `extract`'s, ...) with `tool`, the
 method that ran, a `handle` for `fetch_raw`, and the `decision` record.
-`dry_run=true` returns the plan alone and calls nothing. `max_cost_usd` and
+`dry_run=true` returns the plan alone and calls nothing. A plan for a method
+the server does not serve, which a router can fall back to, is still shown with
+`not_served` saying why it would not run; without `dry_run` it is refused. `max_cost_usd` and
 `time_limit_s` cap that one call, planning included, within the budget
 below; each must be a positive, finite number. When the router picks
 `research` or `browse`, `web_run` waits as those tools do, 25 seconds or less

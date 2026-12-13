@@ -308,10 +308,13 @@ or `parallel`, which web-router reaches over plain httpx; the kind is
 ## Compare the MCP wording offline
 
 Run these commands from the repository root. They use the reviewed revision
-and your current checkout with the same four prompts, the slim profile, the
-data-driven router, browse enabled, and a USD 1 cap per call. The script
-supplies placeholder keys and a fixed DNS answer. It prints the actual tool
-descriptions, prompt field, server instructions, and dry plan for each prompt.
+and your current checkout with the same four prompts, the data-driven router,
+browse enabled, and a USD 1 cap per call, on the slim profile, which does not
+serve browse, and then on the full one, which does. The script supplies
+placeholder keys and a fixed DNS answer. It prints the actual tool
+descriptions, prompt field and server instructions, and each prompt's whole dry
+plan: method, options, backend order and decision record, less its id and
+timing, which change on every run. `--profile` runs one profile only.
 
 ```bash
 uv sync --frozen --all-extras

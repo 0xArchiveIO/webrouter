@@ -87,7 +87,7 @@ left out too: its shaper marks the answer itself, so the mark counts against the
 def instructions_text(*, load_env: bool, remote: bool, browser: bool = True, web_run: bool = False) -> str:
     """The instructions for a server that does or does not serve ``load_env``, reached locally or remotely.
 
-    ``web_run`` is true when ``web_run`` is served and its router has an eligible method.
+    ``web_run`` is true when ``web_run`` is served and its router chooses between methods.
     """
     browser_text = (
         _BROWSER_OFFER + (MCP_INSTRUCTIONS_BROWSER_REMOTE if remote else _BROWSER_LOCAL)
