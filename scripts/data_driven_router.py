@@ -2,12 +2,14 @@
 [METHODS=<file>]``.
 
 ``SOURCE`` is the folder a training run delivers: a ``webrouter`` package with ``features.py``, ``router1.py``
-and ``artifacts/router1.json``, and for a release with a search-or-research model, ``stage2_features.py`` and
-``artifacts/router1_stage2.json``. A delivery that keeps the shipped model leaves out ``router1_stage2.json`` but
-still brings ``stage2_features.py``: the training code that replays the model. This script
+and ``artifacts/router1.json``, and for a new search-or-research model, ``stage2_features.py`` and
+``artifacts/router1_stage2.json``. A delivery that keeps the shipped model may leave out both. This script
 
 1. runs that code on the fixed requests of :mod:`scripts.data_driven_prompts`, with the delivered model loaded,
-   and writes what it returned to ``tests/data/data_driven/golden.jsonl.gz`` (:mod:`scripts.data_driven_replay`);
+   and writes what it returned to ``tests/data/data_driven/golden.jsonl.gz`` (:mod:`scripts.data_driven_replay`).
+   A delivery that keeps the shipped model without its ``stage2_features.py`` runs the table alone, and each
+   request takes the model's columns from the shipped golden file, where the training code answered it at the
+   same tool with that model;
 2. copies the table to ``src/web_router/data/data_driven/tool_table.json`` and the model to ``stage2.json``, and
    writes ``manifest.json`` beside them, with the version, each file's checksum and the delivered training-source
    metadata. A delivery with no model keeps the shipped one, checked against its checksum, and step 1 replays it;
@@ -60,6 +62,7 @@ from scripts.data_driven_replay import (
     MSG_NO_MODEL_SHIPPED,
     P_RESEARCH_BOUND,
     differences,
+    with_kept_model,
 )
 from web_router.constants_data_driven import (
     DATA_DRIVEN_DATA_DIR,
@@ -79,8 +82,8 @@ SOURCE_TABLE = Path("webrouter") / "artifacts" / "router1.json"
 SOURCE_STAGE2_FEATURES = Path("webrouter") / "stage2_features.py"
 SHOWN = 10
 MSG_NO_STAGE2_CODE = (
-    "the release ships a search-or-research model, so the golden rows replay it with the training code's {path}, "
-    "which the delivery does not have; deliver it, even when the model itself is kept"
+    "the delivery brings a search-or-research model, so the golden rows replay it with the training code's {path}, "
+    "which the delivery does not have; deliver it beside the model"
 )
 __all__ = [
     "MSG_NO_MODEL_REPLAY",
@@ -113,9 +116,13 @@ def golden_rows(source: Path, model: Path | None = None) -> list[list[Any]]:
 
     A row holds the tool table's feature values and method; with a model, also the model's feature values, its
     research score and the method the training code routes the request to (:mod:`scripts.data_driven_replay`).
+    A kept model with no ``stage2_features.py`` delivered takes those from the shipped golden file.
     """
     if model is not None and not (source / SOURCE_STAGE2_FEATURES).is_file():
-        raise ValueError(MSG_NO_STAGE2_CODE.format(path=SOURCE_STAGE2_FEATURES))
+        if model == source / SOURCE_STAGE2:
+            raise ValueError(MSG_NO_STAGE2_CODE.format(path=SOURCE_STAGE2_FEATURES))
+        lines = gzip.decompress(GOLDEN.read_bytes()).decode("utf-8").splitlines() if GOLDEN.is_file() else []
+        return with_kept_model(golden_rows(source), [json.loads(line) for line in lines])
     sys.path.insert(0, str(source))
     features = importlib.import_module("webrouter.features")
     router = importlib.import_module("webrouter.router1").Router1.load(source / SOURCE_TABLE, stage2_path=model)
@@ -245,9 +252,9 @@ def main() -> int:
         "--source",
         type=Path,
         required=True,
-        help="the delivered folder holding webrouter/: features.py, router1.py and artifacts/router1.json, and "
-        "stage2_features.py whenever the release ships a model, a kept one included; artifacts/router1_stage2.json "
-        "only for a new model",
+        help="the delivered folder holding webrouter/: features.py, router1.py and artifacts/router1.json, and for "
+        "a new model, stage2_features.py and artifacts/router1_stage2.json; a delivery keeping the shipped model "
+        "may leave both out, and its golden rows take the model's answers from the shipped golden file",
     )
     parser.add_argument("--version", required=True, help="the release's version, such as 0.2.0")
     parser.add_argument("--lookup", type=Path, help="the delivered lookup table, to rebuild the provider table")

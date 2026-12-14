@@ -31,7 +31,29 @@ MSG_NO_MODEL_REPLAY = (
     "the release ships a search-or-research model, but the golden rows do not replay it: deliver it beside the "
     "tool table as webrouter/artifacts/router1_stage2.json"
 )
+MSG_KEPT_MODEL_UNRECORDED = (
+    "the release keeps the shipped search-or-research model, but the shipped golden file has no training answer "
+    "with it for {count} request(s) at the delivered table's tool, such as {prompt!r}: deliver the training code's "
+    "webrouter/stage2_features.py to replay the model on them"
+)
 _UNSET: Any = object()
+
+
+def with_kept_model(rows: list[list[Any]], recorded: list[list[Any]]) -> list[list[Any]]:
+    """Table-only ``rows`` with the kept model's columns the training code gave the same request and tool.
+
+    ``recorded`` is the shipped golden file: what the training code returned with the model the release keeps.
+    Its model columns depend only on the request, the table's tool and the model, so they stand for the training
+    code's answers when the delivery brings no model code. The replay still checks them against web-router's.
+
+    Raises:
+        ValueError: when a request is not in ``recorded`` with the model at the same tool.
+    """
+    kept = {row[0]: row for row in recorded if len(row) == MODEL_ROW}
+    missing = [row[0] for row in rows if row[0] not in kept or kept[row[0]][TABLE_ROW - 1] != row[TABLE_ROW - 1]]
+    if missing:
+        raise ValueError(MSG_KEPT_MODEL_UNRECORDED.format(count=len(missing), prompt=missing[0]))
+    return [row + kept[row[0]][TABLE_ROW:] for row in rows]
 
 
 def routed(tool: str, prompt: str, model: Stage2) -> str:
