@@ -266,6 +266,15 @@ def test_two_rows_for_one_browse_tier_are_refused_when_only_their_effort_differs
             checked_rows(order)
 
 
+def test_two_rows_for_one_search_tier_are_refused_when_only_their_effort_differs() -> None:
+    """Search runs a candidate by backend and mode, so a second row at another effort would rank one run twice."""
+    row = {"method": "search", "provider": "x", "mode": "m", "quality": 0.5, "cost": 0.05, "latency": 10.0}
+    rows = [{**row, "arm": "x.m@a", "effort": None}, {**row, "arm": "x.m@b", "effort": "medium", "quality": 0.9}]
+    for order in (rows, rows[::-1]):
+        with pytest.raises(ConfigurationError, match=r"search:x:m.*more than one row"):
+            checked_rows(order)
+
+
 def test_two_research_rows_at_different_efforts_are_two_runs() -> None:
     row = {"method": "research", "provider": "x", "mode": None, "quality": 0.5, "cost": 0.05, "latency": 10.0}
     checked = checked_rows([{**row, "arm": "x@low", "effort": "low"}, {**row, "arm": "x@high", "effort": "high"}])

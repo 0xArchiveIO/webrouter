@@ -46,6 +46,10 @@ DATA_DRIVEN_REASON_NO_BACKEND = "{reason}; {tool} has no backend here, so search
 DATA_DRIVEN_TIERED = ("search", "research", "extract", "browse")
 """The methods the method table measures per backend and tier."""
 
+DATA_DRIVEN_MODE_TIERED = ("search", "browse")
+"""The tiered methods whose tiers are vendor modes, run as candidates by backend and mode whatever a row's effort;
+the rest run a backend at the row's ``effort``."""
+
 DATA_DRIVEN_NO_URL: dict[str, Literal["search", "research"]] = {"extract": "search", "browse": "research"}
 """What runs instead of a method that needs a URL when the call names none it may read."""
 
@@ -85,8 +89,8 @@ MSG_DATA_DRIVEN_POINT = (
 )
 MSG_DATA_DRIVEN_POINT_ID = "it names {ids} more than once"
 MSG_DATA_DRIVEN_METHOD_RUN = (
-    "it measures {runs} in more than one row; each backend, mode and effort needs one,"
-    " and each browse backend and mode, whatever its effort"
+    "it measures {runs} in more than one row; each research or extract backend, mode and effort needs one,"
+    " and each search or browse backend and mode, whatever its effort"
 )
 MSG_DATA_DRIVEN_PROVIDERS_READ = "it could not be read ({error})"
 

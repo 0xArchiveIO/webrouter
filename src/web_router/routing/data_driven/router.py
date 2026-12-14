@@ -33,6 +33,7 @@ from typing import Any
 from web_router.constants_data_driven import (
     DATA_DRIVEN_BIG_CALL_SHARE,
     DATA_DRIVEN_LAST_RESORT,
+    DATA_DRIVEN_MODE_TIERED,
     DATA_DRIVEN_NO_URL,
     DATA_DRIVEN_ORDER_BUDGET,
     DATA_DRIVEN_ORDERS,
@@ -167,7 +168,7 @@ class DataDrivenRouter:
         candidates; research's and extract's are backends, with the first row's ``effort``, after it the rows
         measured at that same ``effort``."""
         top = rows[0]
-        if top.method in ("search", "browse"):
+        if top.method in DATA_DRIVEN_MODE_TIERED:
             ids = {(c.tool, c.provider, c.mode): c.id for c in req.candidates}
             attempts = list(dict.fromkeys(ids[(r.method, r.provider, r.mode)] for r in rows))
             return RouteDecision(tools=tools, attempts=attempts, confidence=share, reason=reason, prefer=prefer)
