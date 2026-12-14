@@ -84,7 +84,10 @@ MSG_DATA_DRIVEN_POINT = (
     "the row {row!r} needs a search candidate's id and four measures, each a finite number of 0 or more"
 )
 MSG_DATA_DRIVEN_POINT_ID = "it names {ids} more than once"
-MSG_DATA_DRIVEN_METHOD_RUN = "it measures {runs} in more than one row; each backend, mode and effort needs one"
+MSG_DATA_DRIVEN_METHOD_RUN = (
+    "it measures {runs} in more than one row; each backend, mode and effort needs one,"
+    " and each browse backend and mode, whatever its effort"
+)
 MSG_DATA_DRIVEN_PROVIDERS_READ = "it could not be read ({error})"
 
 MSG_DATA_DRIVEN_METHOD_TABLE = "the data-driven router's method table is not usable: {why}."

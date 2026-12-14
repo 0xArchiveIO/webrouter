@@ -254,3 +254,19 @@ def test_two_rows_for_one_browse_tier_are_refused() -> None:
     row |= {"latency": 10.0, "cost_p90": 0.1}
     with pytest.raises(ConfigurationError, match=r"browse:x:m.*more than one row"):
         checked_rows([{**row, "arm": "x.m@a"}, {**row, "arm": "x.m@b", "cost_p90": 0.2}])
+
+
+def test_two_rows_for_one_browse_tier_are_refused_when_only_their_effort_differs() -> None:
+    """Browse is priced by backend and mode, so a second row at another effort would still reprice the tier."""
+    row = {"method": "browse", "provider": "x", "mode": "m", "quality": 0.5, "cost": 0.05, "latency": 10.0}
+    row |= {"cost_p90": 0.1}
+    rows = [{**row, "arm": "x.m@a", "effort": None}, {**row, "arm": "x.m@b", "effort": "medium", "cost_p90": 1.0}]
+    for order in (rows, rows[::-1]):
+        with pytest.raises(ConfigurationError, match=r"browse:x:m.*more than one row"):
+            checked_rows(order)
+
+
+def test_two_research_rows_at_different_efforts_are_two_runs() -> None:
+    row = {"method": "research", "provider": "x", "mode": None, "quality": 0.5, "cost": 0.05, "latency": 10.0}
+    checked = checked_rows([{**row, "arm": "x@low", "effort": "low"}, {**row, "arm": "x@high", "effort": "high"}])
+    assert [r.effort for r in checked] == ["low", "high"]
