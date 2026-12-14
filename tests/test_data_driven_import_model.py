@@ -103,10 +103,6 @@ RECORDED_TRAINING_CODE = {
 and has no model code."""
 
 
-def _golden() -> list[list[Any]]:
-    return [json.loads(line) for line in gzip.decompress(GOLDEN.read_bytes()).decode("utf-8").splitlines()]
-
-
 def _write_golden(rows: list[list[Any]]) -> None:
     importer.GOLDEN.write_bytes(gzip.compress("".join(json.dumps(row) + "\n" for row in rows).encode()))
 
@@ -264,7 +260,7 @@ def test_a_method_table_refresh_without_a_model_replays_the_carried_one_end_to_e
     """The shipped model is kept, the golden rows replay it, and the replay check still holds for rows that do not."""
     source, output, _ = release
     shipped_model = _deliver_model(source, json.loads(SHIPPED.joinpath(STAGE2_FILE).read_bytes()))
-    golden = _golden()[:200]
+    golden = [json.loads(line) for line in gzip.decompress(GOLDEN.read_bytes()).splitlines()][:200]
     assert importer.import_release(source, "0.1.1", golden) == []
     (source / importer.SOURCE_STAGE2).unlink()
     methods = tmp_path / "methods.json"
@@ -293,7 +289,7 @@ def test_main_refreshes_the_method_table_of_a_delivery_with_no_model_code_and_re
     kept model's recorded answers, and the replay still refuses them when web-router disagrees."""
     source, output, _ = release
     shipped_model = _deliver_model(source, json.loads(SHIPPED.joinpath(STAGE2_FILE).read_bytes()))
-    golden = _golden()
+    golden = [json.loads(line) for line in gzip.decompress(GOLDEN.read_bytes()).splitlines()]
     assert importer.import_release(source, "0.1.1", golden) == []
     (source / importer.SOURCE_STAGE2).unlink()
     answers = {prompt: [values, tool] for prompt, values, tool, *_ in golden}
