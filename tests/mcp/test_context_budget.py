@@ -29,9 +29,25 @@ from web_router.mcp.shaping import render, shape_research
 from web_router.mcp.tools import WebRouterTools
 from web_router.types import ResearchResponse
 
-TOOL_LIST_BUDGET = 27_484
-"""Bytes of compact JSON for every tool with every key and switch enabled.
-The data-driven router with browse enabled lists about 27 KB.
+TOOL_LIST_BUDGET = 27_385
+"""Bytes of compact JSON the whole tool list may take with every backend configured -- about 6.6k tokens.
+
+It was 31,051 (about 7.8k tokens) before descriptions were cut down and the
+provider sentence said once, and 25,630 with the output schemas. ``search``'s
+three data API options (``data_apis``, ``data_apis_only``, ``configured_only``)
+bring it to 26,289; ``extract``'s two (``data_apis``, ``configured_only``), to 26,602.
+SpecStream's name in the ``search`` and ``extract`` provider lists brings it to 26,663. ``fetch_raw``'s page
+arguments take it from 26,666 to 26,767, and Apify's name in the ``search`` and ``extract`` provider lists to
+26,783.
+The document parsers ``liteparse`` and ``llamaparse`` in ``extract``'s ``provider`` list bring it to 26,790.
+``search``'s ``index``, its nine names and a five-word description, brings it to 26,987 (27,006 as first
+recorded), and Jina and Oxylabs in ``search``'s ``provider`` list to 27,004.
+
+The test measures two lists, with no router and with the data-driven router and browse enabled. With the
+data-driven router ``web_run``'s description also asks for one thing per call, to check a research report against
+its sources, and to set ``max_cost_usd`` because research and browse are billed; the status tools name it as a
+starter. That list is 27,378 bytes, and the budget is set a little above it. Without a router the list keeps
+``web_run``'s search wording and measures 26,865.
 """
 
 TOOL_BUDGET = 2_850
