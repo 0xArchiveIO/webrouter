@@ -131,7 +131,7 @@ MCP_WEB_RUN_PROMPT_ROUTED = "One request in plain words, with any URL to start f
 MCP_WEB_RUN_VERIFY = " Check a draft research report's key facts and entity against the pages it cites."
 MCP_WEB_RUN_EXTRACT = " Read cited pages with `extract`."
 MCP_WEB_RUN_NO_EXTRACT = " Use another page reader to verify citations."
-MCP_WEB_RUN_JOB = " {method} is billed and takes minutes. Poll `{status}` if it returns a handle."
+MCP_WEB_RUN_JOB = " {method} is billed and takes minutes. Poll `{status}` if it is still running."
 
 MCP_DESC_RESEARCH_STATUS_ROUTED = (
     "Waits up to {wait:g}s on a research handle from `research` or `web_run`: its state or the answer. Free."
