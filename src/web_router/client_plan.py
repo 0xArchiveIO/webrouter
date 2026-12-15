@@ -107,7 +107,14 @@ class _Planner(PlanRun):
 
 
 class SyncPlan(_Planner, SyncRouted):
-    def plan(self, prompt: str, *, budget: Budget | None = None, tool: ToolName | None = None) -> Plan:
+    def plan(
+        self,
+        prompt: str,
+        *,
+        budget: Budget | None = None,
+        tool: ToolName | None = None,
+        allowed_tools: Collection[str] | None = None,
+    ) -> Plan:
         """Work out, without running it, the method, options and backends ``prompt`` would run with (experimental).
 
         Args:
@@ -115,6 +122,8 @@ class SyncPlan(_Planner, SyncRouted):
                 research. Set ``tool="extract"`` to require extraction.
             budget: Caps the plan's candidates and maps research's effort, as on any routed call.
             tool: Pins the method; the router then orders its backends only.
+            allowed_tools: Offers the router only these methods. When none of them fits, the plan can still
+                fall back to search, so check ``plan.tool`` before running it.
 
         Raises:
             MissingParameterError: for extract -- pinned with ``tool="extract"``, or the only method offered -- when
@@ -122,7 +131,7 @@ class SyncPlan(_Planner, SyncRouted):
                 supplied one: a plan ``run`` could not execute.
         """
         with self._priced():
-            parts = self._plan_request(prompt, budget, tool, self._screen(prompt))
+            parts = self._plan_request(prompt, budget, tool, self._screen(prompt), allowed_tools)
             outcome = self._router.call(parts[0]) if self._router is not None and self._asks(parts[0]) else None
             return self._planned(parts, outcome)
 
@@ -144,13 +153,15 @@ class SyncPlan(_Planner, SyncRouted):
 
 
 class AsyncPlan(_Planner, AsyncPlanJobs):
-    async def plan(self, prompt: str, *, budget: Budget | None = None, tool: ToolName | None = None) -> Plan:
-        """As :meth:`SyncPlan.plan`, asking the router without blocking the event loop."""
-        return await self._plan(prompt, budget, tool)
-
-    async def _plan(
-        self, prompt: str, budget: Budget | None, tool: ToolName | None, allowed_tools: Collection[str] | None = None
+    async def plan(
+        self,
+        prompt: str,
+        *,
+        budget: Budget | None = None,
+        tool: ToolName | None = None,
+        allowed_tools: Collection[str] | None = None,
     ) -> Plan:
+        """As :meth:`SyncPlan.plan`, asking the router without blocking the event loop."""
         with self._priced():
             parts = self._plan_request(
                 prompt, budget, tool, await asyncio.to_thread(self._screen, prompt), allowed_tools

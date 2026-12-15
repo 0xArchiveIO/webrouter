@@ -98,7 +98,7 @@ async def web_run(tools: WebRouterTools, arguments: Mapping[str, Any]) -> dict[s
     with call_deadline(caps.get("time_limit_s")):  # the call's own time limit covers its planning too
         # Only served methods are offered to the router; a plan can still land on one the allowlist leaves out,
         # when no offered method fits and the merge rule falls back to search. That plan is shown, never run.
-        plan = await tools.router._plan(prompt, budget, None, allowed_tools=tools.served)
+        plan = await tools.router.plan(prompt, budget=budget, allowed_tools=tools.served)
         blocked = None
         if plan.tool not in tools.served:
             blocked = MCP_MSG_PLAN_NOT_SERVED.format(tool=plan.tool, env_var=ENV_MCP_TOOLS)
