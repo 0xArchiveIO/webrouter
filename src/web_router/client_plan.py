@@ -28,6 +28,7 @@ from time import monotonic
 from web_router.client_plan_jobs import AsyncPlanJobs, PlanRun
 from web_router.constants import PROVIDER_AUTO
 from web_router.constants_candidates import ONE_PAGE_URL
+from web_router.constants_routing import MSG_PLAN_PIN_NOT_ALLOWED
 from web_router.constants_urls import MSG_PLAN_EXTRACT_NO_URL, MSG_PLAN_EXTRACT_REFUSED
 from web_router.exceptions import MissingParameterError
 from web_router.providers._deadline import call_deadline
@@ -65,6 +66,8 @@ class _Planner(PlanRun):
         allowed_tools: Collection[str] | None = None,
     ) -> tuple[RouteRequest, CandidateSet, list[str], dict[str, str]]:
         """The router's request for ``prompt``, its candidates, the URLs kept, and those the URL policy refused."""
+        if tool is not None and allowed_tools is not None and tool not in allowed_tools:
+            raise ValueError(MSG_PLAN_PIN_NOT_ALLOWED.format(tool=tool, allowed=", ".join(sorted(allowed_tools))))
         budget = limited(budget, self)  # a shared budget in force caps the plan as it caps a call
         kept, refused = screen
         requests = default_requests(prompt, kept)
@@ -129,6 +132,7 @@ class SyncPlan(_Planner, SyncRouted):
             MissingParameterError: for extract -- pinned with ``tool="extract"``, or the only method offered -- when
                 the prompt names no URL to fetch, or ``url_policy`` refused every one it names, and no router
                 supplied one: a plan ``run`` could not execute.
+            ValueError: for a ``tool`` pinned outside ``allowed_tools``.
         """
         with self._priced():
             parts = self._plan_request(prompt, budget, tool, self._screen(prompt), allowed_tools)
