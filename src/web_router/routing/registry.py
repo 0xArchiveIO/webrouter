@@ -63,7 +63,8 @@ _EVERY_METHOD: frozenset[ToolName] = frozenset(get_args(ToolName))
 
 def _data_driven_methods(config: Mapping[str, Any]) -> frozenset[ToolName]:
     """Every method but answer; browse only when its config turns browse on."""
-    return _EVERY_METHOD - {"answer"} - (frozenset() if config.get("browse") else {"browse"})
+    left_out: set[ToolName] = {"answer"} if config.get("browse") else {"answer", "browse"}
+    return _EVERY_METHOD - left_out
 
 
 def _fallback_methods(config: Mapping[str, Any]) -> frozenset[ToolName]:
