@@ -116,7 +116,7 @@ MCP_BUDGET_START_PROPERTIES: dict[str, dict[str, Any]] = {
 _MCP_WEB_RUN_COST = (
     "`max_cost_usd` admits it by estimated cost; the bill can exceed it. `dry_run=true` previews the plan."
 )
-MCP_DESC_WEB_RUN = "By default a search. " + _MCP_WEB_RUN_COST
+MCP_DESC_WEB_RUN = "Runs a request in plain words: by default a search. " + _MCP_WEB_RUN_COST
 MCP_DESC_WEB_RUN_ROUTED = (
     "Ask for one thing per call: {asks}. The router chooses from the methods available here ({methods}). "
     + _MCP_WEB_RUN_COST
