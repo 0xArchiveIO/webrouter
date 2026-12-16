@@ -109,13 +109,15 @@ the network and the hour: rerun the script for your own router.
 
 ## Plan and run
 
-`plan(prompt, budget=, tool=)` runs nothing. It returns a `Plan`: the method
+`plan(prompt, budget=, tool=, allowed_tools=)` runs nothing. It returns a `Plan`: the method
 (`tool`), its options (`params`), the backends in order (`providers`) and the
 decision record. The `data-driven` router (`router="data-driven"`) picks the method the prompt's
 wording was most often served by in its training requests: a search, a read of
 the page the prompt names, or research (billed per run: pass a `budget`). With
 no research backend configured, the row's next method runs. With
 no router, the default, it is a search. `tool` pins a method either way.
+`allowed_tools` offers the router only the methods it names; when none of them
+fits, the plan can still fall back to search, so check `plan.tool` before running it.
 `run(plan)` calls that method on `auto` in that order and returns its own
 response: a `SearchResponse`, `ExtractResponse`, `AnswerResponse`,
 `ResearchResponse` or `BrowseResponse`. `run(prompt)` does both. A saved
