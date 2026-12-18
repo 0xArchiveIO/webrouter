@@ -95,7 +95,7 @@ def test_a_missing_file_is_an_error_not_defaults(tmp_path: Path) -> None:
 
 
 def test_a_pasted_secret_is_refused_without_being_repeated(write_config: WriteConfig) -> None:
-    secret = "tvly-NEVER-PRINT-THIS"
+    secret = "pasted-literal-NEVER-PRINT-THIS"
     message = config_error(
         write_config, f"credentials:\n  - {{id: t, vendor: tavily, values: {{api_key: {secret}}}}}\n"
     )
