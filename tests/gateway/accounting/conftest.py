@@ -19,6 +19,13 @@ from tests.gateway.accounting.db import Db, connect_postgres, connect_sqlite
 from tests.gateway.accounting.schema import create_schema
 
 
+def _dead_connection_errors() -> tuple[type[Exception], ...]:
+    """What closing a connection a crash test already killed raises; anything else still fails."""
+    import pg8000.dbapi
+
+    return (pg8000.dbapi.InterfaceError,)
+
+
 class Store:
     """One empty ledger and the connections opened to it."""
 
@@ -35,7 +42,7 @@ class Store:
 
     def close(self) -> None:
         for db in self._opened:
-            with contextlib.suppress(Exception):  # an already-dead connection, as a crash test leaves one
+            with contextlib.suppress(_dead_connection_errors()):
                 db.close()
 
 

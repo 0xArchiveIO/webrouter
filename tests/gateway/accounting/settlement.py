@@ -23,6 +23,12 @@ def _hold(db: Db, reservation_id: str) -> tuple[int, list[int]]:
     return int(amount), [int(r[0]) for r in rows]
 
 
+def _charge(actual: int) -> int:
+    if actual < 0:
+        raise ValueError(f"a charge cannot be negative: {actual}")
+    return actual
+
+
 def _post(db: Db, reservation_id: str, kind: str, amount: int) -> None:
     db.execute(
         "INSERT INTO spend_events (reservation_id, kind, amount) VALUES (?, ?, ?)", (reservation_id, kind, amount)
@@ -40,6 +46,7 @@ def _move(db: Db, window_ids: list[int], *, spent: int, released: int, overage: 
 
 def settle(db: Db, reservation_id: str, actual: int, *, fault: Fault = None) -> bool:
     """Charge ``actual`` into the windows the hold was taken in; anything above the hold is overage."""
+    actual = _charge(actual)
     with db.transaction():
         changed = db.execute(
             "UPDATE reservations SET state = 'settled', actual = ? WHERE id = ? AND state = 'held'",
@@ -108,6 +115,7 @@ def recover_orphans(db: Db, now: int) -> list[str]:
 
 def post_verified(db: Db, reservation_id: str, actual: int) -> bool:
     """Post a vendor-confirmed charge for an assumed settlement once, into its original windows."""
+    actual = _charge(actual)
     with db.transaction():
         changed = db.execute(
             "UPDATE reservations SET verified = 1, actual = ?"

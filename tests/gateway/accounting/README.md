@@ -87,8 +87,9 @@ What an attacker, a bug or an outage could try, and what stops it here:
   kind)` on spend events is a second guard at the database level.
 - **Crashing mid-transaction.** A process killed between the lock and the commit
   leaves nothing behind, since the database rolls back and releases the locks.
-  The caller retries with the same reservation id, and a replayed id holds nothing
-  new.
+  The caller retries with the same reservation id. A replayed id holds nothing new
+  and comes back as `REPLAYED`, not `ADMITTED`, so the call is never dispatched a
+  second time.
 - **Freeing money by waiting.** Letting a lease expire does not release the hold:
   recovery charges the estimate and marks it assumed. Releasing a hold is only
   for work known never to have reached a vendor.
@@ -97,7 +98,8 @@ What an attacker, a bug or an outage could try, and what stops it here:
   fact, so `spent` can pass `limit` only by the recorded overage. Later
   admission sees the full spend and returns 402.
 - **Negative or fractional money.** Amounts are integers. `CHECK` constraints
-  keep `spent`, `reserved` and `overage` non-negative and every hold positive.
+  keep `spent`, `reserved` and `overage` non-negative and every hold positive,
+  and a negative charge is refused before the ledger is touched.
 - **Starving a team with holds.** A large hold can block others with 429 until it
   settles. This is by design: 429 is retryable, and 402 is kept for windows that
   are actually spent.

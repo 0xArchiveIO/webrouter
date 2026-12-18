@@ -79,12 +79,14 @@ def test_a_soft_window_never_blocks(store: Store) -> None:
     assert reserve(store.db, "r", [soft], 50 * CENT, lease_until=LEASE) is Outcome.ADMITTED
 
 
-def test_a_replayed_reservation_holds_once(store: Store) -> None:
+def test_a_replayed_reservation_holds_nothing_new_even_after_settling(store: Store) -> None:
     team = ensure_window(store.db, "team", "day", 100 * CENT)
     assert reserve(store.db, "same", [team], 30 * CENT, lease_until=LEASE) is Outcome.ADMITTED
-    assert reserve(store.db, "same", [team], 30 * CENT, lease_until=LEASE) is Outcome.ADMITTED
+    assert reserve(store.db, "same", [team], 30 * CENT, lease_until=LEASE) is Outcome.REPLAYED
+    assert settle(store.db, "same", 30 * CENT)
+    assert reserve(store.db, "same", [team], 30 * CENT, lease_until=LEASE) is Outcome.REPLAYED
 
-    assert window(store.db, team)["reserved"] == 30 * CENT
+    assert window(store.db, team) == {"spent": 30 * CENT, "reserved": 0, "overage": 0}
 
 
 def test_concurrent_replays_of_one_reservation_hold_once(store: Store) -> None:
@@ -92,7 +94,8 @@ def test_concurrent_replays_of_one_reservation_hold_once(store: Store) -> None:
 
     outcomes = contend(store.connect, 20, lambda db, _: reserve(db, "same", [team], 30 * CENT, lease_until=LEASE))
 
-    assert set(outcomes) == {Outcome.ADMITTED}
+    assert outcomes.count(Outcome.ADMITTED) == 1
+    assert outcomes.count(Outcome.REPLAYED) == 19
     assert window(store.db, team)["reserved"] == 30 * CENT
     assert audit(store.db) == []
 

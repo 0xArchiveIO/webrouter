@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+import pytest
+
 from tests.gateway.accounting.admission import Outcome, reserve
 from tests.gateway.accounting.audit import audit, window
 from tests.gateway.accounting.concurrency import contend
 from tests.gateway.accounting.conftest import Store
 from tests.gateway.accounting.schema import ensure_window, estimate_micros, settled_micros
-from tests.gateway.accounting.settlement import release, settle
+from tests.gateway.accounting.settlement import post_verified, release, settle
 
 CENT = 10_000
 LEASE = 10**12
@@ -93,6 +95,18 @@ def test_release_returns_the_hold_once_and_never_after_settlement(store: Store) 
 
     assert window(store.db, team) == {"spent": 30 * CENT, "reserved": 0, "overage": 0}
     assert audit(store.db) == []
+
+
+def test_a_negative_charge_is_refused_before_touching_the_ledger(store: Store) -> None:
+    team = ensure_window(store.db, "team", "day", 100 * CENT)
+    reserve(store.db, "r", [team], 30 * CENT, lease_until=LEASE)
+
+    with pytest.raises(ValueError, match="negative"):
+        settle(store.db, "r", -CENT)
+    with pytest.raises(ValueError, match="negative"):
+        post_verified(store.db, "r", -CENT)
+
+    assert window(store.db, team) == {"spent": 0, "reserved": 30 * CENT, "overage": 0}
 
 
 def test_ensure_window_is_idempotent(store: Store) -> None:

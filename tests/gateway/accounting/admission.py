@@ -23,6 +23,8 @@ class Outcome(enum.Enum):
     """Even with no holds outstanding, a hard window has no room: permanent."""
     TEMPORARILY_RESERVED = 429
     """Outstanding holds take the room; retryable once some settle or release."""
+    REPLAYED = 409
+    """The reservation id already exists: nothing new is held, so nothing new may be dispatched."""
 
 
 @dataclass(frozen=True)
@@ -76,12 +78,16 @@ def reserve(
     request_id: str = "request",
     fault: Fault = None,
 ) -> Outcome:
-    """Hold ``amount`` in every window, or refuse; a replayed ``reservation_id`` holds nothing new."""
+    """Hold ``amount`` in every window, or refuse.
+
+    A replayed ``reservation_id`` holds nothing new and returns ``REPLAYED``: the
+    caller returns the original call's result or handle and never dispatches again.
+    """
     with db.transaction():
         windows = lock_windows(db, window_ids)
         hit(fault, "after_lock")
         if db.execute("SELECT 1 FROM reservations WHERE id = ?", (reservation_id,)).fetchall():
-            return Outcome.ADMITTED
+            return Outcome.REPLAYED
         outcome = classify(windows, amount)
         if outcome is not Outcome.ADMITTED:
             return outcome
