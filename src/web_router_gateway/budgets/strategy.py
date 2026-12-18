@@ -18,7 +18,8 @@ class HoldStrategy(Protocol):
         """The micro-dollars to hold for a request whose fallback chain may cost ``chain``.
 
         ``caps`` are the per-call limits still open to this request (``None`` for no limit).
-        The result can be zero: nothing to hold, or a cap already used up.
+        The result can be zero: nothing to hold, or a cap already used up. :func:`reserve` takes
+        only a positive hold, so a caller refuses a zero hold for a used-up cap with 402 itself.
         """
         ...
 

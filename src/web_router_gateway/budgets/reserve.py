@@ -11,6 +11,7 @@ import time
 from collections.abc import Sequence
 
 from sqlalchemy import Connection, insert, select, update
+from sqlalchemy.exc import IntegrityError
 
 from web_router_gateway.budgets.outcomes import Admission, Checkpoint, Outcome, checkpoint, retry_after
 from web_router_gateway.budgets.windows import blocking_ids, classify, earliest_expiry, lock_windows
@@ -40,15 +41,35 @@ def reserve(
     """
     if amount <= 0:
         raise ValueError(MSG_BAD_AMOUNT.format(amount=amount))
+    clock = int(time.time()) if now is None else now
+    try:
+        return _admit(connection, reservation_id, window_ids, amount, expires_at, clock, hook)
+    except IntegrityError:
+        # A concurrent replay over other windows took the id first; this attempt rolled back whole.
+        with connection.begin():
+            if _exists(connection, reservation_id):
+                return Admission(Outcome.REPLAYED)
+        raise
+
+
+def _admit(
+    connection: Connection,
+    reservation_id: str,
+    window_ids: Sequence[int],
+    amount: int,
+    expires_at: int,
+    now: int,
+    hook: Checkpoint,
+) -> Admission:
     with connection.begin():
         found = lock_windows(connection, window_ids)
         checkpoint(hook, "after_lock")
-        if connection.execute(select(holds.c.id).where(holds.c.id == reservation_id)).first() is not None:
+        if _exists(connection, reservation_id):
             return Admission(Outcome.REPLAYED)
         outcome = classify(found, amount)
         if outcome is Outcome.TEMPORARILY_RESERVED:
             expiry = earliest_expiry(connection, blocking_ids(found, amount))
-            return Admission(outcome, retry_after(expiry, int(time.time()) if now is None else now))
+            return Admission(outcome, retry_after(expiry, now))
         if outcome is not Outcome.ADMITTED:
             return Admission(outcome)
         _hold(connection, reservation_id, [w.id for w in found], amount, expires_at)
@@ -58,6 +79,10 @@ def reserve(
             connection.execute(update(windows).where(windows.c.id == window.id).values(reserved_micros=raise_reserved))
         checkpoint(hook, "after_window_update")
     return Admission(Outcome.ADMITTED)
+
+
+def _exists(connection: Connection, reservation_id: str) -> bool:
+    return connection.execute(select(holds.c.id).where(holds.c.id == reservation_id)).first() is not None
 
 
 def _hold(connection: Connection, reservation_id: str, window_ids: list[int], amount: int, expires_at: int) -> None:

@@ -77,3 +77,4 @@ def downgrade() -> None:
     op.drop_table("budget_reservation_windows")
     op.drop_table("budget_reservations")
     op.drop_table("budget_windows")
+    stamp(op.get_bind(), SCHEMA_VERSION - 1, MIN_APP_VERSION)
