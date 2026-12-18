@@ -41,9 +41,8 @@ def reserve(
     """
     if amount <= 0:
         raise ValueError(MSG_BAD_AMOUNT.format(amount=amount))
-    clock = int(time.time()) if now is None else now
     try:
-        return _admit(connection, reservation_id, window_ids, amount, expires_at, clock, hook)
+        return _admit(connection, reservation_id, window_ids, amount, expires_at, now, hook)
     except IntegrityError:
         # A concurrent replay over other windows took the id first; this attempt rolled back whole.
         with connection.begin():
@@ -58,7 +57,7 @@ def _admit(
     window_ids: Sequence[int],
     amount: int,
     expires_at: int,
-    now: int,
+    now: int | None,
     hook: Checkpoint,
 ) -> Admission:
     with connection.begin():
@@ -69,7 +68,8 @@ def _admit(
         outcome = classify(found, amount)
         if outcome is Outcome.TEMPORARILY_RESERVED:
             expiry = earliest_expiry(connection, blocking_ids(found, amount))
-            return Admission(outcome, retry_after(expiry, now))
+            clock = int(time.time()) if now is None else now  # read after the lock wait
+            return Admission(outcome, retry_after(expiry, clock))
         if outcome is not Outcome.ADMITTED:
             return Admission(outcome)
         _hold(connection, reservation_id, [w.id for w in found], amount, expires_at)
