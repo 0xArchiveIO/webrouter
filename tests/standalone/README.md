@@ -20,9 +20,10 @@ clean environment, with no checkout, credentials, network or server around it. E
 ## What fails it
 
 Always: a Gateway or server package (SQL, migrations, a web framework) in the wheel's dependencies or either
-venv, `web_router_gateway` importable or shipped, a database or server module loaded by a direct call, any
-network attempt, any file written under `HOME` or the working directory, or a probe or CLI call that did not
-answer as expected.
+venv, `web_router_gateway` importable or shipped, a database or server module loaded by a direct call, the
+network guard not loaded, any network attempt, any file written under `HOME` or the working directory, MCP
+capabilities whose keyless chains differ from the library's, or a probe or CLI call that did not answer as
+expected.
 
 Against `baseline.json`: a public name or member removed, a new base dependency, an extra, entry point or
 MCP tool removed, or a different error type or framework import outcome. Additions are listed as notes and
@@ -38,4 +39,6 @@ make standalone ARGS=--update-baseline
 
 `ARGS="--python 3.13"` picks the interpreter for the clean venvs, and `ARGS="--wheel dist/<file>.whl"`
 checks a wheel already built. The JSON report, with the dependencies, the API and every probe's output, is
-written to `build/standalone/report.json` (a CI artifact).
+written to `build/standalone/report.json` (a CI artifact), also when a run stops early. The check runs on
+Linux and macOS; it does not support Windows. Parameters are compared by name, so a parameter that loses its
+default or becomes keyword-only is not caught.

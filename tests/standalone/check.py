@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -22,13 +23,24 @@ from tests.standalone.compare import against_baseline, invariants, project
 
 BASELINE = Path(__file__).resolve().parent / "baseline.json"
 DEFAULT_REPORT = envs.ROOT / "build" / "standalone" / "report.json"
+API_SLOT = "<public API, one name per line>"
 
 
 def _probe(python: Path, probes: Path, name: str, env: dict[str, str], work: Path) -> Any:
     result = envs.run([str(python), "-E", "-s", "-B", str(probes / f"{name}.py")], env, work)
     if result.returncode != 0:
-        raise SystemExit(f"probe {name} failed ({result.returncode}):\n{result.stderr}")
+        raise RuntimeError(f"probe {name} failed ({result.returncode}):\n{result.stderr}")
     return json.loads(result.stdout)
+
+
+def last_json(text: str) -> dict[str, Any]:
+    """The JSON object on the last non-empty line of ``text``, or ``{}``: a warning printed above it is ignored."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    try:
+        value = json.loads(lines[-1]) if lines else {}
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
 def _cli(venv: Path, env: dict[str, str], work: Path) -> dict[str, Any]:
@@ -36,8 +48,8 @@ def _cli(venv: Path, env: dict[str, str], work: Path) -> dict[str, Any]:
     version = envs.run([webrouter, "--version"], env, work)
     providers = envs.run([webrouter, "providers"], env, work)
     refused = envs.run([webrouter, "search", "standalone check", "--provider", "no-such-backend"], env, work)
-    keyless = json.loads(providers.stdout).get("keyless", {}) if providers.returncode == 0 else {}
-    error = json.loads(refused.stderr or "{}").get("error", {}).get("type")
+    keyless = last_json(providers.stdout).get("keyless", {}) if providers.returncode == 0 else {}
+    error = (last_json(refused.stderr).get("error") or {}).get("type")
     return {
         "version": {"ok": version.returncode == 0 and version.stdout.startswith("webrouter "), "out": version.stdout},
         "providers": {"ok": bool(keyless.get("search") and keyless.get("extract")), "keyless": keyless},
@@ -65,26 +77,26 @@ def observe(python: str, wheel: Path | None, root: Path) -> dict[str, Any]:
     mcp = envs.make_venv(venvs["mcp"], python, f"webrouter[mcp] @ {wheel.resolve().as_uri()}")
     observed["mcp"] = _probe(mcp, probes, "mcp_stdio", envs.scrubbed_env(venvs["mcp"], home, net_log), work)
     observed["network"] = net_log.read_text(encoding="utf-8").splitlines() if net_log.exists() else []
-    state = envs.files_under(home) + [path for path in envs.files_under(work) if not path.startswith("probes")]
+    state = envs.files_under(home) + [path for path in envs.files_under(work) if not path.startswith(f"probes{os.sep}")]
     observed["state"] = state
     return observed
 
 
-def write_baseline(observed: dict[str, Any]) -> None:
+def write_baseline(observed: dict[str, Any], path: Path = BASELINE) -> None:
     """One public name per line, so a review sees exactly which names and members changed."""
     kept = project(observed)
-    api = kept.pop("api")
-    head = json.dumps(kept, indent=2, sort_keys=True)[:-2]
-    lines = [f"    {json.dumps(name)}: {json.dumps(members)}" for name, members in sorted(api.items())]
-    BASELINE.write_text(head + ',\n  "api": {\n' + ",\n".join(lines) + "\n  }\n}\n", encoding="utf-8")
+    lines = [f"    {json.dumps(name)}: {json.dumps(members)}" for name, members in sorted(kept["api"].items())]
+    text = json.dumps({**kept, "api": API_SLOT}, indent=2, sort_keys=True)
+    api = "{\n" + ",\n".join(lines) + "\n  }" if lines else "{}"
+    path.write_text(text.replace(json.dumps(API_SLOT), api) + "\n", encoding="utf-8")
 
 
-def judge(observed: dict[str, Any], update: bool) -> tuple[list[str], list[str]]:
+def judge(observed: dict[str, Any], update: bool, path: Path = BASELINE) -> tuple[list[str], list[str]]:
     failures = invariants(observed)
     if update and not failures:
-        write_baseline(observed)
+        write_baseline(observed, path)
         return [], ["baseline.json rewritten"]
-    baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
+    baseline = json.loads(path.read_text(encoding="utf-8"))
     changed, notes = against_baseline(baseline, observed)
     return failures + changed, notes
 
@@ -96,9 +108,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT, help="where to write the JSON report")
     parser.add_argument("--update-baseline", action="store_true", help="rewrite baseline.json from this run")
     args = parser.parse_args(argv)
-    with tempfile.TemporaryDirectory(prefix="webrouter-standalone-") as root:
-        observed = observe(args.python, args.wheel, Path(root).resolve())
-    failures, notes = judge(observed, args.update_baseline)
+    try:
+        with tempfile.TemporaryDirectory(prefix="webrouter-standalone-") as root:
+            observed = observe(args.python, args.wheel, Path(root).resolve())
+        failures, notes = judge(observed, args.update_baseline)
+    except Exception as error:  # still write the report CI keeps, holding what went wrong
+        observed, failures, notes = {}, [f"the run stopped: {type(error).__name__}: {error}"], []
     args.report.parent.mkdir(parents=True, exist_ok=True)
     report = {"failures": failures, "notes": notes, "observed": observed}
     args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")

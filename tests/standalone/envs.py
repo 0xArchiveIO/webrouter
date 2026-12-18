@@ -13,11 +13,10 @@ import sys
 import zipfile
 from pathlib import Path
 
-from tests.standalone.probes._shared import canonical
+from tests.standalone.probes._shared import NETGUARD, canonical
 
 ROOT = Path(__file__).resolve().parents[2]
 PROBES = Path(__file__).resolve().parent / "probes"
-NETGUARD = "_web_router_standalone_netguard"
 NET_LOG_VAR = "WEB_ROUTER_STANDALONE_NET_LOG"
 TIMEOUT_S = 600
 _EXTRA = re.compile(r"""extra\s*==\s*["']([^"']+)["']""")

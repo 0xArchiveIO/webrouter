@@ -5,11 +5,13 @@ The probes run inside the clean venv, never against the checkout, and print one 
 
 from __future__ import annotations
 
+import _socket
 import importlib.metadata
 import importlib.util
 import json
 import os
 import re
+import socket
 import sys
 from typing import Any
 
@@ -29,6 +31,7 @@ FORBIDDEN_DISTRIBUTIONS = frozenset(
         "fastapi",
     }
 )
+NETGUARD = "_web_router_standalone_netguard"
 # Modules whose import would mean Gateway code, a database or a server started in a direct call.
 FORBIDDEN_MODULES = frozenset(
     {
@@ -64,6 +67,7 @@ def environment() -> dict[str, Any]:
         "distributions": installed,
         "forbidden_distributions": sorted(FORBIDDEN_DISTRIBUTIONS.intersection(installed)),
         "gateway_importable": importlib.util.find_spec("web_router_gateway") is not None,
+        "net_guard": NETGUARD in sys.modules and socket.socket.connect is not _socket.socket.connect,
     }
 
 

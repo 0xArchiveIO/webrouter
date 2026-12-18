@@ -20,10 +20,7 @@ from mcp import ClientSession, StdioServerParameters
 
 SERVER = Path(sys.executable).with_name("web-router-mcp")
 CAPABILITIES = "web-router://capabilities"
-
-
-def _text(blocks: Any) -> str:
-    return "".join(getattr(block, "text", "") for block in blocks)
+TIMEOUT_S = 120
 
 
 async def session_report() -> dict[str, Any]:
@@ -32,7 +29,8 @@ async def session_report() -> dict[str, Any]:
         initialized = await session.initialize()
         tools = await session.list_tools()
         status = await session.call_tool("budget_status", {})
-        capabilities = json.loads(_text((await session.read_resource(CAPABILITIES)).contents))
+        resource = await session.read_resource(CAPABILITIES)
+        capabilities = json.loads("".join(getattr(block, "text", "") for block in resource.contents))
     return {
         "server": initialized.server_info.name,
         "tools": sorted(tool.name for tool in tools.tools),
@@ -42,7 +40,7 @@ async def session_report() -> dict[str, Any]:
 
 
 def main() -> None:
-    emit({"environment": environment(), "mcp": asyncio.run(session_report())})
+    emit({"environment": environment(), "mcp": asyncio.run(asyncio.wait_for(session_report(), TIMEOUT_S))})
 
 
 if __name__ == "__main__":

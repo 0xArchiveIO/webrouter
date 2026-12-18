@@ -21,7 +21,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Its own name, not github.workflow: under workflow_call that is the caller's, whose group this would cancel.
+  group: standalone-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

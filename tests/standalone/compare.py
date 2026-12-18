@@ -7,6 +7,7 @@ extra gone, a new base dependency -- and notes additions, which need no baseline
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from tests.standalone.probes._shared import FORBIDDEN_DISTRIBUTIONS
@@ -24,7 +25,9 @@ def _environment(label: str, env: dict[str, Any], venv: str) -> list[str]:
     problems = [f"{label}: Gateway or server distribution installed: {name}" for name in env["forbidden_distributions"]]
     if env["gateway_importable"]:
         problems.append(f"{label}: {GATEWAY_PACKAGE} is importable")
-    if not env["web_router_file"].startswith(venv):
+    if not env["net_guard"]:
+        problems.append(f"{label}: the network guard is not loaded")
+    if not env["web_router_file"].startswith(venv + os.sep):
         problems.append(f"{label}: web_router imported from {env['web_router_file']}, not the clean venv")
     return problems
 
@@ -52,6 +55,8 @@ def invariants(observed: dict[str, Any]) -> list[str]:
     problems += [f"CLI {name} failed: {result}" for name, result in observed["cli"].items() if not result["ok"]]
     if observed["mcp"]["mcp"]["budget_status_error"]:
         problems.append("MCP budget_status returned an error")
+    if observed["mcp"]["mcp"]["keyless"] != observed["direct"]["keyless"]:
+        problems.append(f"MCP capabilities list other keyless chains: {observed['mcp']['mcp']['keyless']}")
     return problems
 
 

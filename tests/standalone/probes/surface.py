@@ -34,7 +34,7 @@ def _class_members(cls: type) -> list[str]:
         return [f"member:{member.name}" for member in cls]
     members = [f"field:{name}" for name in cls.model_fields] if issubclass(cls, BaseModel) else []
     for name in dir(cls):
-        if name.startswith("_") or name in _MODEL_ATTRS:
+        if name.startswith("_") or (issubclass(cls, BaseModel) and name in _MODEL_ATTRS):
             continue
         attribute = inspect.getattr_static(cls, name)
         if isinstance(attribute, (staticmethod, classmethod)):
