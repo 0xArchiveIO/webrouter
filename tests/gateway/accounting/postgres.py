@@ -2,9 +2,10 @@
 
 In order: ``WEBROUTER_TEST_POSTGRES_URL`` names a server to use; otherwise a
 throwaway container is started when ``WEBROUTER_TEST_POSTGRES=docker`` is set or
-when running in CI (``CI`` set, as GitHub Actions does) with Docker available.
-With neither, the PostgreSQL tests skip. A container that CI cannot start fails
-the run instead, so CI never loses the PostgreSQL half without saying so.
+when running in CI (``CI`` set, as GitHub Actions does). With neither, the
+PostgreSQL tests skip. Once a container is asked for, missing Docker or a
+container that does not start fails the run, so CI never loses the PostgreSQL
+half without saying so.
 """
 
 from __future__ import annotations
@@ -29,6 +30,10 @@ _PASSWORD = "accounting-tests"  # a throwaway container bound to 127.0.0.1 only
 
 class Unavailable(Exception):
     """No server, and nothing asked for one: the tests skip with this reason."""
+
+
+class Required(Exception):
+    """A server was asked for but cannot run: the tests fail with this reason."""
 
 
 def _wants_container() -> bool:
@@ -88,7 +93,7 @@ def server() -> Iterator[str]:
     if not _wants_container():
         raise Unavailable(f"set {URL_VARIABLE}, or WEBROUTER_TEST_POSTGRES=docker to start a container")
     if not _docker_ready():
-        raise Unavailable("a PostgreSQL container was asked for, but Docker is not available")
+        raise Required(f"a PostgreSQL container was asked for, but Docker is not available; set {URL_VARIABLE}")
     with _container() as started:
         yield started
 
