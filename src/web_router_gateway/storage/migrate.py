@@ -6,6 +6,7 @@ import threading
 
 from alembic import command
 from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, Engine, text
 
@@ -35,12 +36,15 @@ def upgrade(engine: Engine) -> tuple[SchemaState | None, SchemaState | None]:
     Everything runs in one transaction, so a failure leaves the database as it was and the next
     attempt starts over. SQLite's ``BEGIN IMMEDIATE`` and its single owner keep other writers out; on
     PostgreSQL a transaction-scoped advisory lock comes first, so concurrent ``migrate`` runs (two init
-    containers, a retried Job) take turns and the later ones find nothing left to do.
+    containers, a retried Job) take turns and the later ones find nothing left to do. A database a
+    newer release migrated is left as it is: :func:`compat.check` decides whether this binary serves it.
     """
     with _ALEMBIC, engine.begin() as connection:
         if connection.dialect.name == "postgresql":
             connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": MIGRATION_LOCK})
         before = read_state(connection)
-        command.upgrade(alembic_config(connection), "head")
+        current = MigrationContext.configure(connection).get_current_revision()
+        if current is None or current in {script.revision for script in script_directory().walk_revisions()}:
+            command.upgrade(alembic_config(connection), "head")
         after = read_state(connection)
     return before, after

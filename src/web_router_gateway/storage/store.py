@@ -19,6 +19,7 @@ from web_router_gateway.storage.owner import SqliteOwner, acquire
 from web_router_gateway.storage.url import database_url, is_sqlite, sqlite_path
 
 MSG_UNREACHABLE = "cannot use the {backend} database: {reason}"
+MSG_NO_FOLDER = "cannot own the SQLite database in {path}: {reason}"
 
 
 @dataclass
@@ -37,9 +38,7 @@ class Store:
         return self.before != self.state
 
     def close(self) -> None:
-        self.engine.dispose()
-        if self.owner is not None:
-            self.owner.release()
+        _close(self.engine, self.owner)
 
     def __enter__(self) -> Store:
         return self
@@ -58,8 +57,9 @@ def open_store(
     """
     url = database_url(config, environ)
     owner = _own(url) if is_sqlite(url) else None
-    engine = create_store_engine(url)
+    engine: Engine | None = None
     try:
+        engine = create_store_engine(url)
         if migrate_schema:
             before, state = migrate.upgrade(engine)
         else:
@@ -68,8 +68,7 @@ def open_store(
         return Store(engine=engine, url=url, state=compat.check(state), before=before, owner=owner)
     except DBAPIError as exc:
         _close(engine, owner)
-        reason = str(exc.orig).splitlines()[0] if str(exc.orig) else type(exc.orig).__name__
-        raise GatewayStoreError(MSG_UNREACHABLE.format(backend=url.get_backend_name(), reason=reason)) from None
+        raise GatewayStoreError(MSG_UNREACHABLE.format(backend=url.get_backend_name(), reason=_reason(exc))) from None
     except BaseException:
         _close(engine, owner)
         raise
@@ -77,11 +76,23 @@ def open_store(
 
 def _own(url: URL) -> SqliteOwner:
     path = sqlite_path(url)
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    return acquire(path)
+    try:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        return acquire(path)
+    except OSError as exc:
+        raise GatewayStoreError(MSG_NO_FOLDER.format(path=path.parent, reason=exc.strerror or exc)) from None
 
 
-def _close(engine: Engine, owner: SqliteOwner | None) -> None:
-    engine.dispose()
+def _reason(exc: DBAPIError) -> str:
+    """The driver's own words: pg8000 gives the server's fields as a dict, whose ``M`` is the message."""
+    args = exc.orig.args if exc.orig is not None else ()
+    first = args[0] if args else ""
+    text = str(first.get("M", "")) if isinstance(first, dict) else str(first)
+    return text.splitlines()[0] if text else type(exc.orig).__name__
+
+
+def _close(engine: Engine | None, owner: SqliteOwner | None) -> None:
+    if engine is not None:
+        engine.dispose()
     if owner is not None:
         owner.release()

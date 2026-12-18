@@ -14,13 +14,14 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
+from web_router_gateway.constants import PROG
 from web_router_gateway.storage.errors import GatewayStoreError
 
 LOCK_SUFFIX = ".lock"
 _HELD = frozenset({errno.EAGAIN, errno.EACCES, errno.EWOULDBLOCK})
 
 MSG_OWNED = (
-    "another webrouter-gateway process owns {path}: SQLite serves one process. Stop that process, "
+    f"another {PROG} process owns {{path}}: SQLite serves one process. Stop that process, "
     "or use PostgreSQL to run several"
 )
 MSG_NO_LOCKS = "cannot lock {path} ({reason}): keep the SQLite database on a local file system"
@@ -54,7 +55,7 @@ def acquire(database: Path) -> SqliteOwner:
     path = lock_path(database)
     handle = open(path, "a+", encoding="utf-8")  # noqa: SIM115 -- held open for the process's lifetime
     try:
-        _lock(handle)
+        lock_file(handle)
     except OSError as exc:
         handle.close()
         if exc.errno in _HELD:
@@ -65,7 +66,8 @@ def acquire(database: Path) -> SqliteOwner:
     return SqliteOwner(database, handle)
 
 
-def _lock(handle: TextIO) -> None:
+def lock_file(handle: TextIO) -> None:
+    """Take the OS lock on ``handle`` without waiting; raises :class:`OSError` when it is held or unsupported."""
     if sys.platform == "win32":  # pragma: no cover -- exercised only on Windows
         import msvcrt
 

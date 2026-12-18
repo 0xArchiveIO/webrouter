@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.gateway.storage.conftest import sqlite_target
+from tests.gateway.storage.conftest import postgres_target, sqlite_target
 from web_router_gateway.cli import main
-from web_router_gateway.storage import open_store
+from web_router_gateway.storage import GatewayStoreError, open_store
 from web_router_gateway.storage.command import EXIT_STORE
 
 
@@ -43,3 +43,10 @@ def test_an_unreachable_database_fails_without_its_password(
     err = capsys.readouterr().err
     assert "cannot use the postgresql database" in err
     assert "hunter2-secret" not in err
+
+
+def test_a_missing_postgres_database_is_named_in_plain_words(postgres_database: str) -> None:
+    missing = postgres_target(postgres_database.rsplit("/", 1)[0] + "/gw_test_missing")
+    with pytest.raises(GatewayStoreError) as caught:
+        open_store(missing.config, environ=missing.environ)
+    assert str(caught.value) == 'cannot use the postgresql database: database "gw_test_missing" does not exist'

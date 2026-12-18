@@ -1,6 +1,7 @@
 """Which database the Gateway uses: ``database.url`` when set, else SQLite in the data folder.
 
-A PostgreSQL URL without a driver gets pg8000, the pure-Python driver the Gateway installs.
+PostgreSQL runs on pg8000, the pure-Python driver the Gateway installs, and SQLite on the standard
+library's driver; a URL naming another driver is refused.
 Errors name the scheme at most, never the URL, which may carry a password.
 """
 
@@ -18,6 +19,8 @@ from web_router_gateway.storage.errors import GatewayStoreError
 DEFAULT_DATA_DIR = "~/.webrouter-gateway"
 SQLITE_FILE = "gateway.sqlite3"
 _POSTGRES_ALIASES = frozenset({"postgres", "postgresql"})
+_POSTGRES_DRIVERS = frozenset({"", "pg8000"})
+_SQLITE_DRIVERS = frozenset({"", "pysqlite"})
 
 MSG_BAD_DATABASE_URL = "database.url is not a database URL"
 MSG_UNSUPPORTED = "database.url uses {scheme!r}; the Gateway supports postgresql:// and sqlite:///<file>"
@@ -38,19 +41,19 @@ def database_url(config: GatewayConfig, environ: Mapping[str, str] | None = None
 
 
 def normalize(text: str) -> URL:
-    """Parse a database URL and give a bare PostgreSQL URL the pg8000 driver."""
+    """Parse a database URL: PostgreSQL gets the pg8000 driver, and a SQLite path its ``~`` expanded."""
     try:
         url = make_url(text)
     except ArgumentError:
         raise GatewayStoreError(MSG_BAD_DATABASE_URL) from None
-    backend, _, driver = url.drivername.partition("+")
-    if backend in _POSTGRES_ALIASES:
-        return url.set(drivername=f"postgresql+{driver or 'pg8000'}")
-    if backend == "sqlite":
+    backend, _, driver = url.drivername.lower().partition("+")
+    if backend in _POSTGRES_ALIASES and driver in _POSTGRES_DRIVERS:
+        return url.set(drivername="postgresql+pg8000")
+    if backend == "sqlite" and driver in _SQLITE_DRIVERS:
         if not url.database or url.database == ":memory:" or url.database.startswith("file:"):
             raise GatewayStoreError(MSG_SQLITE_NEEDS_FILE)
-        return url
-    raise GatewayStoreError(MSG_UNSUPPORTED.format(scheme=backend))
+        return url.set(drivername="sqlite", database=str(Path(url.database).expanduser()))
+    raise GatewayStoreError(MSG_UNSUPPORTED.format(scheme=url.drivername))
 
 
 def is_sqlite(url: URL) -> bool:

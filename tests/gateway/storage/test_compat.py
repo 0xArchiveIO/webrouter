@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import delete, text, update
 
 from tests.gateway.storage.conftest import Target
 from web_router_gateway.storage import MIN_SCHEMA_VERSION, SCHEMA_VERSION, GatewayStoreError, open_store
@@ -38,6 +38,23 @@ def test_a_newer_additive_schema_still_serves_the_previous_binary(target: Target
     _set_meta(target, schema_version=SCHEMA_VERSION + 1)
     with open_store(target.config, environ=target.environ) as store:
         assert store.state.schema_version == SCHEMA_VERSION + 1
+
+
+def test_migrate_leaves_a_schema_from_a_newer_release_alone(target: Target) -> None:
+    _set_meta(target, schema_version=SCHEMA_VERSION + 1)
+    store = open_store(target.config, migrate_schema=True, environ=target.environ)
+    with store, store.engine.begin() as connection:
+        connection.execute(text("UPDATE alembic_version SET version_num = '9999'"))
+    with open_store(target.config, migrate_schema=True, environ=target.environ) as store:
+        assert (store.migrated, store.state.schema_version) == (False, SCHEMA_VERSION + 1)
+
+
+def test_a_meta_table_without_its_row_is_refused(target: Target) -> None:
+    store = open_store(target.config, migrate_schema=True, environ=target.environ)
+    with store, store.engine.begin() as connection:
+        connection.execute(delete(meta))
+    with pytest.raises(GatewayStoreError, match="restore it from a backup"):
+        open_store(target.config, migrate_schema=True, environ=target.environ)
 
 
 @pytest.mark.parametrize(

@@ -100,10 +100,20 @@ def test_a_file_system_without_locks_fails_closed(tmp_path: Path, monkeypatch: p
     def no_locks(_handle: object) -> None:
         raise OSError(errno.ENOLCK, "No locks available")
 
-    monkeypatch.setattr(owner_module, "_lock", no_locks)
+    monkeypatch.setattr(owner_module, "lock_file", no_locks)
     with pytest.raises(GatewayStoreError, match=r"cannot lock .*No locks available.*local file system"):
         open_store(sqlite_target(tmp_path).config, migrate_schema=True)
     assert not (tmp_path / "gateway.sqlite3").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="needs POSIX permissions that bind")
+def test_an_unwritable_data_folder_is_refused_with_its_path(tmp_path: Path) -> None:
+    tmp_path.chmod(0o500)
+    try:
+        with pytest.raises(GatewayStoreError, match=r"cannot own the SQLite database in .*data: Permission denied"):
+            open_store(sqlite_target(tmp_path / "data").config, migrate_schema=True)
+    finally:
+        tmp_path.chmod(0o700)
 
 
 def test_the_lock_file_names_the_owner(tmp_path: Path) -> None:

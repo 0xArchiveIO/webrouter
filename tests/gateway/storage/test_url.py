@@ -34,12 +34,18 @@ def test_the_default_data_folder_is_in_the_home_directory(monkeypatch: pytest.Mo
     [
         ("postgresql://u:p@db/gw", "postgresql+pg8000"),
         ("postgres://u:p@db/gw", "postgresql+pg8000"),
-        ("postgresql+psycopg://u:p@db/gw", "postgresql+psycopg"),
+        ("postgresql+pg8000://u:p@db/gw", "postgresql+pg8000"),
         ("sqlite:////var/lib/gw.sqlite3", "sqlite"),
+        ("SQLite+pysqlite:////var/lib/gw.sqlite3", "sqlite"),
     ],
 )
 def test_supported_urls(given: str, driver: str) -> None:
     assert normalize(given).drivername == driver
+
+
+def test_a_sqlite_path_in_the_home_directory_is_expanded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert normalize("sqlite:///~/gw.sqlite3").database == str(tmp_path / "gw.sqlite3")
 
 
 def test_the_url_comes_from_its_reference() -> None:
@@ -58,6 +64,9 @@ def test_an_unset_reference_names_the_variable() -> None:
         (f"mysql://gw:{SECRET}@db/gw", "uses 'mysql'"),
         ("sqlite://", "file on local disk"),
         ("sqlite:///:memory:", "file on local disk"),
+        ("sqlite:///file:gw.sqlite3?uri=true", "file on local disk"),
+        (f"postgresql+psycopg://gw:{SECRET}@db/gw", "uses 'postgresql\\+psycopg'"),
+        ("sqlite+aiosqlite:////var/lib/gw.sqlite3", "uses 'sqlite\\+aiosqlite'"),
         (f"not a url {SECRET}", "not a database URL"),
     ],
 )

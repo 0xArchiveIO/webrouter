@@ -14,6 +14,7 @@ from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.engine import URL
 
 from web_router_gateway.storage.errors import GatewayStoreError
+from web_router_gateway.storage.tls import postgres_connect_args
 from web_router_gateway.storage.url import is_sqlite
 
 BUSY_TIMEOUT_MS = 30_000
@@ -23,14 +24,16 @@ MSG_NO_WAL = "SQLite refused WAL mode (it reports {mode!r}): keep the database o
 def create_store_engine(url: URL) -> Engine:
     """An engine for ``url``; the caller disposes of it."""
     if not is_sqlite(url):
-        return create_engine(url, pool_pre_ping=True)
+        url, connect_args = postgres_connect_args(url)
+        return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
     engine = create_engine(url, connect_args={"timeout": BUSY_TIMEOUT_MS / 1000})
-    event.listen(engine, "connect", _sqlite_connect)
+    event.listen(engine, "connect", sqlite_connect)
     event.listen(engine, "begin", _sqlite_begin)
     return engine
 
 
-def _sqlite_connect(dbapi_connection: Any, _record: Any) -> None:
+def sqlite_connect(dbapi_connection: Any, _record: Any) -> None:
+    """Set each new SQLite connection up; refuse one that cannot run in WAL mode."""
     dbapi_connection.isolation_level = None  # SQLAlchemy, not the driver, opens transactions
     cursor = dbapi_connection.cursor()
     try:

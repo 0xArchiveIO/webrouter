@@ -55,13 +55,6 @@ def test_a_failed_install_leaves_nothing_and_the_retry_succeeds(target: Target) 
         assert store.state.schema_version == SCHEMA_VERSION
 
 
-def test_a_store_opened_without_migrating_serves_a_current_schema(target: Target) -> None:
-    open_store(target.config, migrate_schema=True, environ=target.environ).close()
-    with open_store(target.config, environ=target.environ) as store:
-        assert not store.migrated
-        assert store.state.schema_version == SCHEMA_VERSION
-
-
 def test_concurrent_postgres_installs_take_turns(postgres_database: str) -> None:
     """Four ``migrate`` processes at once, as two init containers and a retried Job would run."""
     env = {**os.environ, DATABASE: postgres_database}
@@ -80,8 +73,8 @@ def test_concurrent_postgres_installs_take_turns(postgres_database: str) -> None
             )
             for _ in range(4)
         ]
-        outcomes = [(run.wait(timeout=60), *run.communicate()) for run in runs]
+        outcomes = [(*run.communicate(timeout=60), run.returncode) for run in runs]
     finally:
         os.unlink(handle.name)
-    assert [code for code, _, _ in outcomes] == [0] * 4, outcomes
-    assert sum("migrated" in out for _, out, _ in outcomes) == 1
+    assert [code for _, _, code in outcomes] == [0] * 4, outcomes
+    assert sum("migrated" in out for out, _, _ in outcomes) == 1

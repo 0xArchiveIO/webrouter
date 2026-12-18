@@ -58,8 +58,8 @@ def read_state(connection: Connection) -> SchemaState | None:
     if not inspect(connection).has_table(meta.name):
         return None
     row = connection.execute(select(meta).where(meta.c.id == META_ROW)).one_or_none()
-    if row is None:
-        return None
+    if row is None:  # every migration writes the row in the transaction that creates the table
+        raise GatewayStoreError(MSG_BAD_ROW)
     return SchemaState(row.schema_version, row.min_app_version, row.config_version)
 
 
