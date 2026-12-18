@@ -17,7 +17,10 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from tests.gateway.accounting.db import connect_postgres
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
+
+from tests.gateway.accounting.db import postgres_engine
 
 URL_VARIABLE = "WEBROUTER_TEST_POSTGRES_URL"
 IMAGE = "postgres:17-alpine"
@@ -44,16 +47,20 @@ def _docker(*args: str) -> str:
 
 
 def _wait_until_accepting(url: str, deadline: float) -> None:
-    import pg8000.dbapi
+    from sqlalchemy.exc import DBAPIError
 
-    while True:
-        try:
-            connect_postgres(url, "public").close()
-            return
-        except (pg8000.dbapi.InterfaceError, pg8000.dbapi.DatabaseError, OSError):
-            if time.monotonic() > deadline:
-                raise
-            time.sleep(0.5)
+    engine = postgres_engine(url)
+    try:
+        while True:
+            try:
+                engine.connect().close()
+                return
+            except (DBAPIError, OSError):
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.5)
+    finally:
+        engine.dispose()
 
 
 @contextmanager
@@ -87,21 +94,17 @@ def server() -> Iterator[str]:
 
 
 @contextmanager
-def scratch_schema(url: str, prefix: str) -> Iterator[str]:
-    """Create an empty schema, yield its name, and drop it on the way out, even when setup inside fails.
-
-    Close every connection that uses the schema before leaving the block, so the
-    drop does not wait on their locks.
-    """
+def scratch_database(url: str, prefix: str) -> Iterator[str]:
+    """Create an empty database, yield its URL, and drop it on the way out, even when setup inside fails."""
     name = f"{prefix}_{uuid.uuid4().hex[:12]}"
-    admin = connect_postgres(url, "public")
+    admin = postgres_engine(url).execution_options(isolation_level="AUTOCOMMIT")
     try:
-        admin.execute(f'CREATE SCHEMA "{name}"')
-        admin.commit()
+        with admin.connect() as connection:
+            connection.execute(text(f'CREATE DATABASE "{name}"'))
         try:
-            yield name
+            yield make_url(url).set(database=name).render_as_string(hide_password=False)
         finally:
-            admin.execute(f'DROP SCHEMA "{name}" CASCADE')
-            admin.commit()
+            with admin.connect() as connection:
+                connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
     finally:
-        admin.close()
+        admin.dispose()

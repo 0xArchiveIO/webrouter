@@ -1,7 +1,7 @@
 """Run every accounting test once on SQLite (WAL) and once on PostgreSQL.
 
-Each test gets an empty ledger: a fresh SQLite file, or its own PostgreSQL
-schema dropped afterwards. ``store.connect()`` opens another connection to the
+Each test gets an empty ledger migrated to the Gateway's schema: a fresh SQLite
+file, or its own PostgreSQL database dropped afterwards. ``store.connect()`` opens another connection to the
 same ledger, one per concurrent worker.
 """
 
@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from tests.gateway.accounting import postgres
-from tests.gateway.accounting.db import Store, connect_postgres, connect_sqlite
+from tests.gateway.accounting.db import Store, postgres_engine, sqlite_engine
 from tests.gateway.accounting.schema import create_schema
 
 
@@ -27,20 +27,21 @@ def postgres_url() -> Iterator[str]:
 
 
 def _sqlite_store(tmp_path: Path) -> Iterator[Store]:
-    path = str(tmp_path / "ledger.sqlite3")
-    store = Store("sqlite", lambda: connect_sqlite(path))
+    engine = sqlite_engine(str(tmp_path / "ledger.sqlite3"))
+    create_schema(engine)
+    store = Store("sqlite", engine)
     try:
-        create_schema(store.db)
         yield store
     finally:
         store.close()
 
 
 def _postgres_store(url: str) -> Iterator[Store]:
-    with postgres.scratch_schema(url, "accounting") as schema:
-        store = Store("postgres", lambda: connect_postgres(url, schema))
+    with postgres.scratch_database(url, "accounting") as database:
+        engine = postgres_engine(database)
+        create_schema(engine)
+        store = Store("postgres", engine)
         try:
-            create_schema(store.db)
             yield store
         finally:
             store.close()
