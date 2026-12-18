@@ -48,9 +48,11 @@ def lock_windows(db: Db, window_ids: Sequence[int]) -> list[Window]:
     if not ids:
         raise ValueError("a reservation needs at least one window")
     marks = ", ".join("?" for _ in ids)
+    # PostgreSQL locks each window row; SQLite already holds the database write lock from BEGIN IMMEDIATE.
+    lock = " FOR UPDATE" if db.dialect == "postgres" else ""
     found = db.execute(
         f"SELECT id, limit_micros, hard, spent, reserved, overage FROM budget_windows"
-        f" WHERE id IN ({marks}) ORDER BY id{db.for_update()}",
+        f" WHERE id IN ({marks}) ORDER BY id{lock}",
         ids,
     ).fetchall()
     if len(found) != len(ids):
@@ -75,7 +77,6 @@ def reserve(
     amount: int,
     *,
     lease_until: int,
-    request_id: str = "request",
     fault: Fault = None,
 ) -> Outcome:
     """Hold ``amount`` in every window, or refuse.
@@ -92,8 +93,8 @@ def reserve(
         if outcome is not Outcome.ADMITTED:
             return outcome
         db.execute(
-            "INSERT INTO reservations (id, request_id, amount, state, lease_until) VALUES (?, ?, ?, 'held', ?)",
-            (reservation_id, request_id, amount, lease_until),
+            "INSERT INTO reservations (id, amount, state, lease_until) VALUES (?, ?, 'held', ?)",
+            (reservation_id, amount, lease_until),
         )
         for window in windows:
             db.execute(

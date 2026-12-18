@@ -4,13 +4,15 @@ The ledger writes its SQL once with ``?`` placeholders; this wrapper turns them
 into pg8000's ``%s`` and hides the two transaction styles. SQLite takes the
 database write lock up front with ``BEGIN IMMEDIATE``; PostgreSQL opens a
 transaction on the first statement and the ledger locks the rows it needs with
-``SELECT ... FOR UPDATE`` in a stable order.
+``SELECT ... FOR UPDATE`` in a stable order. ``Store`` tracks every connection
+opened to one ledger, so the tests and the benchmark close them all.
 """
 
 from __future__ import annotations
 
+import contextlib
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import Any, Literal
 from urllib.parse import unquote, urlsplit
@@ -55,10 +57,6 @@ class Db:
         self._in_tx = False
         self.commit()
 
-    def for_update(self) -> str:
-        """The row-lock clause; SQLite already holds the whole-database write lock."""
-        return " FOR UPDATE" if self.dialect == "postgres" else ""
-
     def commit(self) -> None:
         if self.dialect == "sqlite":
             if self.conn.in_transaction:
@@ -75,6 +73,33 @@ class Db:
 
     def close(self) -> None:
         self.conn.close()
+
+
+def _dead_connection_errors() -> tuple[type[Exception], ...]:
+    """What closing a connection a crash test already killed raises; anything else still fails."""
+    import pg8000.dbapi
+
+    return (pg8000.dbapi.InterfaceError,)
+
+
+class Store:
+    """One empty ledger and the connections opened to it."""
+
+    def __init__(self, dialect: str, opener: Callable[[], Db]) -> None:
+        self.dialect = dialect
+        self._opener = opener
+        self._opened: list[Db] = []
+        self.db = self.connect()
+
+    def connect(self) -> Db:
+        db = self._opener()
+        self._opened.append(db)
+        return db
+
+    def close(self) -> None:
+        for db in self._opened:
+            with contextlib.suppress(_dead_connection_errors()):
+                db.close()
 
 
 def connect_sqlite(path: str) -> Db:

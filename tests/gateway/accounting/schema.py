@@ -27,7 +27,6 @@ _TABLES = (
     )""",
     """CREATE TABLE reservations (
         id TEXT PRIMARY KEY,
-        request_id TEXT NOT NULL,
         amount BIGINT NOT NULL CHECK (amount > 0),
         actual BIGINT,
         state TEXT NOT NULL CHECK (state IN ('held', 'settled', 'released')),

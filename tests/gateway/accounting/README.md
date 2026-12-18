@@ -34,7 +34,8 @@ invariants before the Gateway's own storage is written; nothing in
 `audit.py` reads the ledger back and checks, for every window:
 `spent + reserved <= limit + overage` (hard windows); `reserved` equals the open
 holds; `spent` equals the posted events; `overage` equals the charges above
-holds.
+holds. Across the ledger, each spend event has exactly one outbox row with the
+same reservation and kind, and the outbox holds nothing else.
 
 ## What the tests prove
 

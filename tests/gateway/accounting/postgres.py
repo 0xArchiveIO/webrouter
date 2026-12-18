@@ -13,8 +13,11 @@ import os
 import shutil
 import subprocess
 import time
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+
+from tests.gateway.accounting.db import connect_postgres
 
 URL_VARIABLE = "WEBROUTER_TEST_POSTGRES_URL"
 IMAGE = "postgres:17-alpine"
@@ -42,8 +45,6 @@ def _docker(*args: str) -> str:
 
 def _wait_until_accepting(url: str, deadline: float) -> None:
     import pg8000.dbapi
-
-    from tests.gateway.accounting.db import connect_postgres
 
     while True:
         try:
@@ -83,3 +84,24 @@ def server() -> Iterator[str]:
         raise Unavailable("a PostgreSQL container was asked for, but Docker is not available")
     with _container() as started:
         yield started
+
+
+@contextmanager
+def scratch_schema(url: str, prefix: str) -> Iterator[str]:
+    """Create an empty schema, yield its name, and drop it on the way out, even when setup inside fails.
+
+    Close every connection that uses the schema before leaving the block, so the
+    drop does not wait on their locks.
+    """
+    name = f"{prefix}_{uuid.uuid4().hex[:12]}"
+    admin = connect_postgres(url, "public")
+    try:
+        admin.execute(f'CREATE SCHEMA "{name}"')
+        admin.commit()
+        try:
+            yield name
+        finally:
+            admin.execute(f'DROP SCHEMA "{name}" CASCADE')
+            admin.commit()
+    finally:
+        admin.close()

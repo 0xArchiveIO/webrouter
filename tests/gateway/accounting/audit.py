@@ -6,11 +6,14 @@ The checks, for every window:
 - ``reserved`` equals the sum of the holds still in state ``held`` that cover it;
 - ``spent`` equals the sum of the settle and verify events of the holds that cover it;
 - ``overage`` equals the sum, per settled hold, of its charge above its hold.
+
+And for the ledger as a whole: every spend event has exactly one outbox row with
+the same reservation and kind, and the outbox holds nothing else.
 """
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from tests.gateway.accounting.db import Db
 
@@ -36,9 +39,19 @@ def _sums(db: Db) -> tuple[dict[int, int], dict[int, int], dict[int, int]]:
     return held, charged, over
 
 
+def _outbox_problems(db: Db) -> list[str]:
+    events = Counter((str(r), str(k)) for r, k in db.rows("SELECT reservation_id, kind FROM spend_events"))
+    outbox = Counter((str(r), str(k)) for r, k in db.rows("SELECT reservation_id, kind FROM outbox"))
+    return [
+        f"{key[1]} of {key[0]}: {events[key]} spend events but {outbox[key]} outbox rows"
+        for key in sorted(events.keys() | outbox.keys())
+        if events[key] != outbox[key]
+    ]
+
+
 def audit(db: Db) -> list[str]:
     held, charged, over = _sums(db)
-    problems = []
+    problems = _outbox_problems(db)
     for wid, limit, hard, spent, reserved, overage in db.rows(
         "SELECT id, limit_micros, hard, spent, reserved, overage FROM budget_windows ORDER BY id"
     ):

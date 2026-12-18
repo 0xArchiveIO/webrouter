@@ -21,16 +21,30 @@ from pathlib import Path
 from tests.gateway.accounting import postgres
 from tests.gateway.accounting.admission import Outcome, reserve
 from tests.gateway.accounting.concurrency import contend
-from tests.gateway.accounting.db import Db, connect_postgres, connect_sqlite
+from tests.gateway.accounting.db import Db, Store, connect_postgres, connect_sqlite
 from tests.gateway.accounting.schema import create_schema, ensure_window
 from tests.gateway.accounting.settlement import settle
 
 PAIRS_PER_WORKER = 300
 
 
-def _run(connect: Callable[[], Db], workers: int) -> str:
-    setup = connect()
-    window = ensure_window(setup, f"shared-{uuid.uuid4().hex[:8]}", "day", 10**15)
+def _create(db: Db) -> None:
+    try:
+        create_schema(db)
+    finally:
+        db.close()
+
+
+def _run(dialect: str, connect: Callable[[], Db], workers: int) -> str:
+    store = Store(dialect, connect)
+    try:
+        return _measure(store.connect, workers)
+    finally:
+        store.close()
+
+
+def _measure(connect: Callable[[], Db], workers: int) -> str:
+    window = ensure_window(connect(), f"shared-{uuid.uuid4().hex[:8]}", "day", 10**15)
 
     def worker(db: Db, index: int) -> list[float]:
         timings = []
@@ -54,23 +68,16 @@ def _run(connect: Callable[[], Db], workers: int) -> str:
 def _sqlite() -> None:
     with tempfile.TemporaryDirectory() as folder:
         path = str(Path(folder) / "bench.sqlite3")
-        create_schema(connect_sqlite(path))
+        _create(connect_sqlite(path))
         for workers in (1, 4, 16):
-            print("sqlite    ", _run(lambda: connect_sqlite(path), workers))
+            print("sqlite    ", _run("sqlite", lambda: connect_sqlite(path), workers))
 
 
 def _postgres(url: str) -> None:
-    schema = f"bench_{uuid.uuid4().hex[:8]}"
-    admin = connect_postgres(url, "public")
-    admin.execute(f'CREATE SCHEMA "{schema}"')
-    admin.commit()
-    try:
-        create_schema(connect_postgres(url, schema))
+    with postgres.scratch_schema(url, "bench") as schema:
+        _create(connect_postgres(url, schema))
         for workers in (1, 4, 16):
-            print("postgres  ", _run(lambda: connect_postgres(url, schema), workers))
-    finally:
-        admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
-        admin.commit()
+            print("postgres  ", _run("postgres", lambda: connect_postgres(url, schema), workers))
 
 
 def main() -> None:

@@ -7,43 +7,14 @@ same ledger, one per concurrent worker.
 
 from __future__ import annotations
 
-import contextlib
-import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
 from tests.gateway.accounting import postgres
-from tests.gateway.accounting.db import Db, connect_postgres, connect_sqlite
+from tests.gateway.accounting.db import Store, connect_postgres, connect_sqlite
 from tests.gateway.accounting.schema import create_schema
-
-
-def _dead_connection_errors() -> tuple[type[Exception], ...]:
-    """What closing a connection a crash test already killed raises; anything else still fails."""
-    import pg8000.dbapi
-
-    return (pg8000.dbapi.InterfaceError,)
-
-
-class Store:
-    """One empty ledger and the connections opened to it."""
-
-    def __init__(self, dialect: str, opener: Callable[[], Db]) -> None:
-        self.dialect = dialect
-        self._opener = opener
-        self._opened: list[Db] = []
-        self.db = self.connect()
-
-    def connect(self) -> Db:
-        db = self._opener()
-        self._opened.append(db)
-        return db
-
-    def close(self) -> None:
-        for db in self._opened:
-            with contextlib.suppress(_dead_connection_errors()):
-                db.close()
 
 
 @pytest.fixture(scope="session")
@@ -58,23 +29,21 @@ def postgres_url() -> Iterator[str]:
 def _sqlite_store(tmp_path: Path) -> Iterator[Store]:
     path = str(tmp_path / "ledger.sqlite3")
     store = Store("sqlite", lambda: connect_sqlite(path))
-    create_schema(store.db)
-    yield store
-    store.close()
+    try:
+        create_schema(store.db)
+        yield store
+    finally:
+        store.close()
 
 
 def _postgres_store(url: str) -> Iterator[Store]:
-    schema = f"accounting_{uuid.uuid4().hex[:12]}"
-    admin = connect_postgres(url, "public")
-    admin.execute(f'CREATE SCHEMA "{schema}"')
-    admin.commit()
-    store = Store("postgres", lambda: connect_postgres(url, schema))
-    create_schema(store.db)
-    yield store
-    store.close()
-    admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
-    admin.commit()
-    admin.close()
+    with postgres.scratch_schema(url, "accounting") as schema:
+        store = Store("postgres", lambda: connect_postgres(url, schema))
+        try:
+            create_schema(store.db)
+            yield store
+        finally:
+            store.close()
 
 
 @pytest.fixture(params=["sqlite", "postgres"])
