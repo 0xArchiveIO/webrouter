@@ -116,6 +116,16 @@ def test_an_unwritable_data_folder_is_refused_with_its_path(tmp_path: Path) -> N
         tmp_path.chmod(0o700)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_a_planted_lock_symlink_is_refused_and_its_target_untouched(tmp_path: Path) -> None:
+    target = tmp_path / "precious.txt"
+    target.write_text("keep me\n", encoding="utf-8")
+    (tmp_path / "gateway.sqlite3.lock").symlink_to(target)
+    with pytest.raises(GatewayStoreError, match="cannot own the SQLite database"):
+        open_store(sqlite_target(tmp_path).config, migrate_schema=True)
+    assert target.read_text(encoding="utf-8") == "keep me\n"
+
+
 def test_the_lock_file_names_the_owner(tmp_path: Path) -> None:
     with open_store(sqlite_target(tmp_path).config, migrate_schema=True):
         assert (tmp_path / "gateway.sqlite3.lock").read_text(encoding="utf-8").strip() == str(os.getpid())

@@ -53,7 +53,9 @@ class SqliteOwner:
 def acquire(database: Path) -> SqliteOwner:
     """Own ``database`` (a canonical path) or raise :class:`GatewayStoreError` saying why not."""
     path = lock_path(database)
-    handle = open(path, "a+", encoding="utf-8")  # noqa: SIM115 -- held open for the process's lifetime
+    # Never through a symlink: a planted link would aim the pid write at another file.
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    handle = os.fdopen(descriptor, "r+", encoding="utf-8")
     try:
         lock_file(handle)
     except OSError as exc:

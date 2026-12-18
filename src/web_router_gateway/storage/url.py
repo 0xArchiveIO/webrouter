@@ -50,7 +50,7 @@ def normalize(text: str) -> URL:
     if backend in _POSTGRES_ALIASES and driver in _POSTGRES_DRIVERS:
         return url.set(drivername="postgresql+pg8000")
     if backend == "sqlite" and driver in _SQLITE_DRIVERS:
-        if not url.database or url.database == ":memory:" or url.database.startswith("file:"):
+        if url.host or not url.database or url.database == ":memory:" or url.database.startswith("file:"):
             raise GatewayStoreError(MSG_SQLITE_NEEDS_FILE)
         return url.set(drivername="sqlite", database=str(Path(url.database).expanduser()))
     raise GatewayStoreError(MSG_UNSUPPORTED.format(scheme=url.drivername))

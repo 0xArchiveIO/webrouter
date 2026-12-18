@@ -65,6 +65,7 @@ def test_an_unset_reference_names_the_variable() -> None:
         ("sqlite://", "file on local disk"),
         ("sqlite:///:memory:", "file on local disk"),
         ("sqlite:///file:gw.sqlite3?uri=true", "file on local disk"),
+        ("sqlite://fileserver/gw.sqlite3", "file on local disk"),
         (f"postgresql+psycopg://gw:{SECRET}@db/gw", "uses 'postgresql\\+psycopg'"),
         ("sqlite+aiosqlite:////var/lib/gw.sqlite3", "uses 'sqlite\\+aiosqlite'"),
         (f"not a url {SECRET}", "not a database URL"),
