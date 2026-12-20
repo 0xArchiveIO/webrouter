@@ -4,7 +4,7 @@ name: Standalone
 # clean venvs (the base install, then the `mcp` extra), and use it with no
 # credentials, no network and no server state -- direct sync and async calls,
 # the CLI, keyless routing, framework imports and a stdio MCP session. It fails
-# on any Gateway or server dependency, connection attempt or saved state, and on
+# on any Gateway or server dependency, network attempt or saved state, and on
 # a public name, parameter, error, tool or extra that a change removed; see
 # tests/standalone/README.md. Every pull request runs it, on the oldest and the
 # newest supported Python; another workflow can reuse it through workflow_call.

@@ -1,6 +1,6 @@
 """Judge a standalone run: the rules that always hold, then what changed against the committed baseline.
 
-``invariants`` fails a run that shows the Gateway, a server dependency, a network connection or saved state.
+``invariants`` fails a run that shows the Gateway, a server dependency, a network attempt or saved state.
 ``against_baseline`` fails what would break a caller -- a public name, parameter, error, tool, entry point or
 extra gone, a new base dependency -- and notes additions, which need no baseline refresh to pass.
 """

@@ -4,7 +4,7 @@ Run it with ``make standalone``. It builds the wheel, installs it alone into a f
 directory, and there makes direct sync and async calls, a fallback and a failure on in-memory providers,
 reads the keyless chains, imports the framework integrations and runs the CLI. A second venv installs the
 ``mcp`` extra and completes a stdio handshake and tool calls. Every process starts with no credentials, an
-empty HOME and a guard that refuses and logs any network connection. ``compare.py`` judges the run;
+empty HOME and a guard that refuses and logs socket connects, sends and name lookups. ``compare.py`` judges the run;
 ``--update-baseline`` rewrites ``baseline.json`` after a deliberate change. See ``README.md``.
 """
 

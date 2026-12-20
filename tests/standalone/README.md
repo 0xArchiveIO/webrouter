@@ -8,7 +8,9 @@ clean environment, with no checkout, credentials, network or server around it. E
 
 1. Builds the wheel and installs it alone into a fresh venv in a temporary directory outside the checkout.
 2. Runs the probes there, each with only `PATH`, `LANG` and an empty `HOME` in its environment, and a guard
-   (`probes/netguard.py`, loaded through a `.pth` file) that refuses and logs every network connection:
+   (`probes/netguard.py`, loaded through a `.pth` file) that refuses and logs every socket connect, send to an address
+   (UDP `sendto`, `sendmsg`) and name lookup (`getaddrinfo`, `gethostbyname*`, `gethostbyaddr`); Unix sockets
+   stay open, and a C extension opening its own sockets is not seen:
    - `probes/direct.py`: sync and async calls, a fallback and a failure on in-memory providers registered
      through the public registry, a call under a `Budget`, the keyless `auto` chains and the framework
      integrations' imports.
