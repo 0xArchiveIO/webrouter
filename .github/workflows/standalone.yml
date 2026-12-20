@@ -39,10 +39,13 @@ jobs:
 
       - name: Build, install and use the wheel in clean venvs; diff the public API
         env:
-          # A pull request is checked out as its merge commit, whose first parent is the base it merges into;
-          # a push compares with the branch before it. A title marked breaking (`feat!:`) skips the diff.
-          API_BASE: ${{ !contains(github.event.pull_request.title, '!:') && (github.event.pull_request && 'HEAD^1' || github.event.before) || '' }}
-        run: make standalone ARGS="--python ${{ matrix.python-version }}" API_BASE="$API_BASE"
+          # tests/standalone/api_base.py picks the base, or none for a change marked breaking (`feat!:`).
+          EVENT: ${{ github.event_name }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          API_BASE="$(uv run --no-project python -m tests.standalone.api_base)"
+          make standalone ARGS="--python ${{ matrix.python-version }}" API_BASE="$API_BASE"
 
       - name: Keep the report
         if: always()

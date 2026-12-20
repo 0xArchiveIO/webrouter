@@ -32,8 +32,14 @@ error type or framework import outcome. Additions are listed as notes and pass w
 
 Against the base commit: a breaking change to the public API (a name or parameter removed, a parameter that
 loses its default or changes kind, ...), found by [`griffe check`](https://mkdocstrings.github.io/griffe/)
-on the source. Locally the base is `git merge-base origin/main HEAD`; in CI it is the base the pull request merges into (its merge commit's first parent). A
-pull request whose title marks a breaking change (`feat!: ...`) skips this diff; locally, `API_BASE=` does.
+on the source. Locally the base is `git merge-base origin/main HEAD`, and `API_BASE=` skips the diff. In CI,
+`api_base.py` picks it: a pull request is diffed against the base it merges into, a push against the branch
+before it. A change marked breaking the Conventional Commits way skips the diff on both: a pull request
+whose title has `!` before the colon (`feat!: ...`, `fix(search)!: ...`), or a push carrying a commit
+message with such a header or a `BREAKING CHANGE:` footer, as the squash or merge commit of that pull
+request does. A `!:` elsewhere in a title does not count. Editing a title starts no new run: mark it before
+you push, or push again after. A push whose previous tip is gone (a force push) is diffed from its last
+commit's parent.
 
 ## After a deliberate change
 
