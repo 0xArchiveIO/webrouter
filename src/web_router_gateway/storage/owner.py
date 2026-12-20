@@ -35,13 +35,8 @@ def lock_path(database: Path) -> Path:
 class SqliteOwner:
     """The process-lifetime lock on one SQLite database. Use :func:`acquire` to take it."""
 
-    def __init__(self, database: Path, handle: TextIO) -> None:
-        self.database = database
+    def __init__(self, handle: TextIO) -> None:
         self._handle: TextIO | None = handle
-
-    @property
-    def held(self) -> bool:
-        return self._handle is not None
 
     def release(self) -> None:
         """Give up ownership; closing the file drops the OS lock. Safe to call twice."""
@@ -53,7 +48,7 @@ class SqliteOwner:
 def acquire(database: Path) -> SqliteOwner:
     """Own ``database`` (a canonical path) or raise :class:`GatewayStoreError` saying why not."""
     path = lock_path(database)
-    # Never through a symlink: a planted link would aim the pid write at another file.
+    # Never through a symlink: a planted link would create or lock a file somewhere else.
     descriptor = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     handle = os.fdopen(descriptor, "r+", encoding="utf-8")
     try:
@@ -64,8 +59,7 @@ def acquire(database: Path) -> SqliteOwner:
             raise GatewayStoreError(MSG_OWNED.format(path=database)) from None
         reason = exc.strerror or type(exc).__name__
         raise GatewayStoreError(MSG_NO_LOCKS.format(path=path, reason=reason)) from None
-    _record_pid(handle)
-    return SqliteOwner(database, handle)
+    return SqliteOwner(handle)
 
 
 def lock_file(handle: TextIO) -> None:
@@ -78,13 +72,3 @@ def lock_file(handle: TextIO) -> None:
         import fcntl
 
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-
-
-def _record_pid(handle: TextIO) -> None:
-    """Write the owner's pid for an operator to read; nothing decides ownership from it."""
-    if sys.platform == "win32":  # pragma: no cover -- the locked byte cannot be rewritten there
-        return
-    handle.seek(0)
-    handle.truncate()
-    handle.write(f"{os.getpid()}\n")
-    handle.flush()

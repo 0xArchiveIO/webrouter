@@ -50,7 +50,6 @@ _STAMPED = table(
 class SchemaState:
     schema_version: int
     min_app_version: str
-    config_version: int
 
 
 def read_state(connection: Connection) -> SchemaState | None:
@@ -60,7 +59,7 @@ def read_state(connection: Connection) -> SchemaState | None:
     row = connection.execute(select(meta).where(meta.c.id == META_ROW)).one_or_none()
     if row is None:  # every migration writes the row in the transaction that creates the table
         raise GatewayStoreError(MSG_BAD_ROW)
-    return SchemaState(row.schema_version, row.min_app_version, row.config_version)
+    return SchemaState(row.schema_version, row.min_app_version)
 
 
 def check(state: SchemaState | None, app_version: str = __version__) -> SchemaState:

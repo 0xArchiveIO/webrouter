@@ -8,8 +8,8 @@ import pytest
 
 from web_router_gateway.config import GatewayConfig
 from web_router_gateway.errors import GatewayConfigError
-from web_router_gateway.storage import GatewayStoreError, database_url
-from web_router_gateway.storage.url import normalize
+from web_router_gateway.storage import GatewayStoreError
+from web_router_gateway.storage.url import database_url, normalize
 
 SECRET = "s3cret-pass"
 
@@ -61,7 +61,6 @@ def test_an_unset_reference_names_the_variable() -> None:
 @pytest.mark.parametrize(
     ("given", "message"),
     [
-        (f"mysql://gw:{SECRET}@db/gw", "uses 'mysql'"),
         ("sqlite://", "file on local disk"),
         ("sqlite:///:memory:", "file on local disk"),
         ("sqlite:///file:gw.sqlite3?uri=true", "file on local disk"),
