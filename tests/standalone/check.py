@@ -4,8 +4,9 @@ Run it with ``make standalone``. It builds the wheel, installs it alone into a f
 directory, and there makes direct sync and async calls, a fallback and a failure on in-memory providers,
 reads the keyless chains, imports the framework integrations and runs the CLI. A second venv installs the
 ``mcp`` extra and completes a stdio handshake and tool calls. Every process starts with no credentials, an
-empty HOME and a guard that refuses and logs socket connects, sends and name lookups. ``compare.py`` judges the run;
-``--update-baseline`` rewrites ``baseline.json`` after a deliberate change. See ``README.md``.
+empty HOME and a guard that refuses and logs socket connects, sends and name lookups. ``compare.py`` judges the
+run; ``--update-baseline`` rewrites ``baseline.json`` after a deliberate change. The public API is diffed
+separately, by ``griffe check`` in the same make target. See ``README.md``.
 """
 
 from __future__ import annotations
@@ -23,7 +24,6 @@ from tests.standalone.compare import against_baseline, invariants, project
 
 BASELINE = Path(__file__).resolve().parent / "baseline.json"
 DEFAULT_REPORT = envs.ROOT / "build" / "standalone" / "report.json"
-API_SLOT = "<public API, one name per line>"
 
 
 def _probe(python: Path, probes: Path, name: str, env: dict[str, str], work: Path) -> Any:
@@ -71,7 +71,6 @@ def observe(python: str, wheel: Path | None, root: Path) -> dict[str, Any]:
         "wheel": envs.wheel_facts(wheel),
         "venvs": {name: str(path.resolve()) for name, path in venvs.items()},
         "direct": _probe(base, probes, "direct", env, work),
-        "api": _probe(base, probes, "surface", env, work)["api"],
         "cli": _cli(venvs["base"], env, work),
     }
     mcp = envs.make_venv(venvs["mcp"], python, f"webrouter[mcp] @ {wheel.resolve().as_uri()}")
@@ -83,12 +82,7 @@ def observe(python: str, wheel: Path | None, root: Path) -> dict[str, Any]:
 
 
 def write_baseline(observed: dict[str, Any], path: Path = BASELINE) -> None:
-    """One public name per line, so a review sees exactly which names and members changed."""
-    kept = project(observed)
-    lines = [f"    {json.dumps(name)}: {json.dumps(members)}" for name, members in sorted(kept["api"].items())]
-    text = json.dumps({**kept, "api": API_SLOT}, indent=2, sort_keys=True)
-    api = "{\n" + ",\n".join(lines) + "\n  }" if lines else "{}"
-    path.write_text(text.replace(json.dumps(API_SLOT), api) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(project(observed), indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def judge(observed: dict[str, Any], update: bool, path: Path = BASELINE) -> tuple[list[str], list[str]]:

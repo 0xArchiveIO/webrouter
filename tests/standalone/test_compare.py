@@ -40,7 +40,6 @@ def _observed() -> dict[str, Any]:
             "framework_imports": {"web_router.integrations.openai": "ok"},
             "forbidden_modules": [],
         },
-        "api": {"WebRouter": ["method:search", "method:search.query"]},
         "cli": {"refused": {"ok": True, "error": "ProviderNotFoundError"}},
         "mcp": {
             "environment": dict(ENVIRONMENT),
@@ -91,17 +90,6 @@ def _changed(edit: Any) -> tuple[list[str], list[str]]:
     baseline = copy.deepcopy(project(observed))
     edit(observed)
     return against_baseline(baseline, observed)
-
-
-def test_a_lost_parameter_fails_and_a_new_one_is_a_note() -> None:
-    failures, notes = _changed(lambda o: o["api"].update(WebRouter=["method:search", "method:search.timeout"]))
-    assert failures == ["public API WebRouter: method:search.query removed"]
-    assert notes == ["public API WebRouter: method:search.timeout added"]
-
-
-def test_a_lost_public_name_fails() -> None:
-    failures, _ = _changed(lambda o: o["api"].clear())
-    assert failures == ["public API: WebRouter removed"]
 
 
 def test_a_new_base_dependency_fails_but_a_new_mcp_tool_does_not() -> None:

@@ -15,7 +15,6 @@ failure fails the required `CI` check.
    - `probes/direct.py`: sync and async calls, a fallback and a failure on in-memory providers registered
      through the public registry, a call under a `Budget`, the keyless `auto` chains and the framework
      integrations' imports.
-   - `probes/surface.py`: the public API, every name in `web_router.__all__` with its members.
    - The CLI: `--version`, `providers` (the keyless backends) and a call it refuses before sending.
 3. Installs `webrouter[mcp]` into a second venv and, through `probes/mcp_stdio.py`, starts `web-router-mcp`
    over stdio, completes the handshake, lists the tools, calls `budget_status` and reads the capabilities.
@@ -28,20 +27,24 @@ network guard not loaded, any network attempt, any file written under `HOME` or 
 capabilities whose keyless chains differ from the library's, or a probe or CLI call that did not answer as
 expected.
 
-Against `baseline.json`: a public name or member removed, a new base dependency, an extra, entry point or
-MCP tool removed, or a different error type or framework import outcome. Additions are listed as notes and
-pass without a baseline change.
+Against `baseline.json`: a new base dependency, an extra, entry point or MCP tool removed, or a different
+error type or framework import outcome. Additions are listed as notes and pass without a baseline change.
+
+Against the base commit: a breaking change to the public API (a name or parameter removed, a parameter that
+loses its default or changes kind, ...), found by [`griffe check`](https://mkdocstrings.github.io/griffe/)
+on the source. Locally the base is `git merge-base origin/main HEAD`; in CI it is the base the pull request merges into (its merge commit's first parent). A
+pull request whose title marks a breaking change (`feat!: ...`) skips this diff; locally, `API_BASE=` does.
 
 ## After a deliberate change
 
-Rewrite the baseline and commit it with the change, so the review shows what moved:
+After a deliberate dependency, extra, entry point, tool or error change, rewrite the baseline and commit it
+with the change, so the review shows what moved:
 
 ```bash
 make standalone ARGS=--update-baseline
 ```
 
 `ARGS="--python 3.13"` picks the interpreter for the clean venvs, and `ARGS="--wheel dist/<file>.whl"`
-checks a wheel already built. The JSON report, with the dependencies, the API and every probe's output, is
+checks a wheel already built. The JSON report, with the dependencies and every probe's output, is
 written to `build/standalone/report.json` (a CI artifact), also when a run stops early. The check runs on
-Linux and macOS; it does not support Windows. Parameters are compared by name, so a parameter that loses its
-default or becomes keyword-only is not caught.
+Linux and macOS; it does not support Windows.

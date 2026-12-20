@@ -4,8 +4,9 @@ name: Standalone
 # clean venvs (the base install, then the `mcp` extra), and use it with no
 # credentials, no network and no server state -- direct sync and async calls,
 # the CLI, keyless routing, framework imports and a stdio MCP session. It fails
-# on any Gateway or server dependency, network attempt or saved state, and on
-# a public name, parameter, error, tool or extra that a change removed; see
+# on any Gateway or server dependency, network attempt or saved state, on an
+# error type, tool, entry point or extra a change removed, and (griffe check)
+# on a breaking change to the public API; see
 # tests/standalone/README.md. CI calls it on every push and pull request, so a
 # failure here fails the required `CI` check; it runs on the oldest and the
 # newest supported Python. No secrets are used.
@@ -30,12 +31,18 @@ jobs:
         python-version: ["3.11", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # griffe diffs the public API against the base commit
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
 
-      - name: Build, install and use the wheel in clean venvs
-        run: make standalone ARGS="--python ${{ matrix.python-version }}"
+      - name: Build, install and use the wheel in clean venvs; diff the public API
+        env:
+          # A pull request is checked out as its merge commit, whose first parent is the base it merges into;
+          # a push compares with the branch before it. A title marked breaking (`feat!:`) skips the diff.
+          API_BASE: ${{ !contains(github.event.pull_request.title, '!:') && (github.event.pull_request && 'HEAD^1' || github.event.before) || '' }}
+        run: make standalone ARGS="--python ${{ matrix.python-version }}" API_BASE="$API_BASE"
 
       - name: Keep the report
         if: always()
