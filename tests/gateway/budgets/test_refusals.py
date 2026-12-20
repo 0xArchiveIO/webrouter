@@ -4,21 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from web_router_gateway.budgets import Admission, Outcome, WholeChainHold, refusal
+from web_router_gateway.budgets import Admission, Outcome, Refusal, WholeChainHold, refusal
 from web_router_gateway.budgets.outcomes import retry_after
 
 
-def test_a_spent_budget_is_a_402_that_is_not_retried() -> None:
-    answer = refusal(Admission(Outcome.BUDGET_EXCEEDED))
-    assert answer is not None
-    assert (answer.status, answer.code, answer.retryable, answer.headers) == (402, "budget_exceeded", False, {})
-
-
-def test_held_funds_are_a_429_with_retry_after() -> None:
-    answer = refusal(Admission(Outcome.TEMPORARILY_RESERVED, retry_after=7))
-    assert answer is not None
-    assert (answer.status, answer.code, answer.retryable) == (429, "budget_temporarily_reserved", True)
-    assert answer.headers == {"Retry-After": "7"}
+def test_a_spent_budget_is_a_402_and_held_funds_a_429() -> None:
+    assert refusal(Admission(Outcome.BUDGET_EXCEEDED)) == Refusal(402)
+    assert refusal(Admission(Outcome.TEMPORARILY_RESERVED, retry_after=7)) == Refusal(429)
 
 
 @pytest.mark.parametrize("outcome", [Outcome.ADMITTED, Outcome.REPLAYED])

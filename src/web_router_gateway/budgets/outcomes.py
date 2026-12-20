@@ -33,21 +33,17 @@ class Admission:
 
 @dataclass(frozen=True)
 class Refusal:
-    """The response for a refused admission: status, error code and headers."""
+    """The HTTP status for a refused admission; a 429's Retry-After is ``Admission.retry_after``."""
 
     status: int
-    code: str
-    retryable: bool
-    headers: dict[str, str]
 
 
 def refusal(admission: Admission) -> Refusal | None:
-    """402 for a budget that is spent, 429 with Retry-After while holds are in the way, else ``None``."""
+    """402 for a budget that is spent, 429 while holds are in the way, else ``None``."""
     if admission.outcome is Outcome.BUDGET_EXCEEDED:
-        return Refusal(402, Outcome.BUDGET_EXCEEDED.value, retryable=False, headers={})
+        return Refusal(402)
     if admission.outcome is Outcome.TEMPORARILY_RESERVED:
-        delay = admission.retry_after or MIN_RETRY_AFTER_SECONDS
-        return Refusal(429, Outcome.TEMPORARILY_RESERVED.value, retryable=True, headers={"Retry-After": str(delay)})
+        return Refusal(429)
     return None
 
 
