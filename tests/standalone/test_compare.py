@@ -60,6 +60,7 @@ def test_a_clean_run_passes() -> None:
     ("path", "value", "expected"),
     [
         (("wheel", "requires"), ["httpx", "sqlalchemy"], "wheel declares sqlalchemy"),
+        (("wheel", "extras"), {"mcp": ["mcp", "sqlalchemy"]}, "wheel declares sqlalchemy"),
         (("wheel", "packages"), ["web_router", "web_router_gateway"], "wheel ships web_router_gateway"),
         (("direct", "environment", "forbidden_distributions"), ["webrouter-gateway"], "server distribution"),
         (("mcp", "environment", "gateway_importable"), True, "importable"),
