@@ -24,6 +24,7 @@ from tests.standalone.compare import against_baseline, invariants, project
 
 BASELINE = Path(__file__).resolve().parent / "baseline.json"
 DEFAULT_REPORT = envs.ROOT / "build" / "standalone" / "report.json"
+REFRESH_HINT = "if this change is deliberate: make standalone ARGS=--update-baseline"
 
 
 def _probe(python: Path, probes: Path, name: str, env: dict[str, str], work: Path) -> Any:
@@ -92,7 +93,7 @@ def judge(observed: dict[str, Any], update: bool, path: Path = BASELINE) -> tupl
         return [], ["baseline.json rewritten"]
     baseline = json.loads(path.read_text(encoding="utf-8"))
     changed, notes = against_baseline(baseline, observed)
-    return failures + changed, notes
+    return failures + changed, notes + ([REFRESH_HINT] if changed else [])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -111,10 +112,10 @@ def main(argv: list[str] | None = None) -> int:
     args.report.parent.mkdir(parents=True, exist_ok=True)
     report = {"failures": failures, "notes": notes, "observed": observed}
     args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    for line in notes:
-        print(f"note: {line}")
     for line in failures:
         print(f"FAIL: {line}")
+    for line in notes:
+        print(f"note: {line}")
     print(f"standalone check {'failed' if failures else 'passed'}; report: {args.report}")
     return 1 if failures else 0
 

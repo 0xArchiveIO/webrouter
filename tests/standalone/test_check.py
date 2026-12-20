@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.standalone.check import judge, last_json, write_baseline
+from tests.standalone.check import REFRESH_HINT, judge, last_json, write_baseline
 from tests.standalone.compare import project
 from tests.standalone.test_compare import _observed
 
@@ -46,3 +46,14 @@ def test_a_run_that_breaks_a_rule_never_rewrites_the_baseline(tmp_path: Path) ->
     failures, _ = judge(observed, True, path)
     assert "entry point: webrouter removed" in failures
     assert path.read_text() == written
+
+
+def test_a_baseline_failure_says_how_to_refresh_it(tmp_path: Path) -> None:
+    path = tmp_path / "baseline.json"
+    write_baseline(_observed(), path)
+    observed = _observed()
+    observed["mcp"]["mcp"]["tools"].clear()
+
+    failures, notes = judge(observed, False, path)
+    assert failures == ["MCP tool: search removed"]
+    assert notes == [REFRESH_HINT]
