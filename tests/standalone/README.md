@@ -50,7 +50,6 @@ with the change, so the review shows what moved:
 make standalone ARGS=--update-baseline
 ```
 
-`ARGS="--python 3.13"` picks the interpreter for the clean venvs, and `ARGS="--wheel dist/<file>.whl"`
-checks a wheel already built. The JSON report, with the dependencies and every probe's output, is
+`ARGS="--python 3.13"` picks the interpreter for the clean venvs. The JSON report, with the dependencies and every probe's output, is
 written to `build/standalone/report.json` (a CI artifact), also when a run stops early. The check runs on
 Linux and macOS; it does not support Windows.

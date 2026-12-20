@@ -1,13 +1,4 @@
-"""The standalone compatibility check: the built wheel, installed outside the checkout, used with nothing else.
-
-Run it with ``make standalone``. It builds the wheel, installs it alone into a fresh venv in a temporary
-directory, and there makes direct sync and async calls, a fallback and a failure on in-memory providers,
-reads the keyless chains, imports the framework integrations and runs the CLI. A second venv installs the
-``mcp`` extra and completes a stdio handshake and tool calls. Every process starts with no credentials, an
-empty HOME and a guard that refuses and logs socket connects, sends and name lookups. ``compare.py`` judges the
-run; ``--update-baseline`` rewrites ``baseline.json`` after a deliberate change. The public API is diffed
-separately, by ``griffe check`` in the same make target. See ``README.md``.
-"""
+"""The standalone compatibility check: the built wheel, used alone in clean venvs. See ``README.md``."""
 
 from __future__ import annotations
 
@@ -23,7 +14,7 @@ from tests.standalone import envs
 from tests.standalone.compare import against_baseline, invariants, project
 
 BASELINE = Path(__file__).resolve().parent / "baseline.json"
-DEFAULT_REPORT = envs.ROOT / "build" / "standalone" / "report.json"
+REPORT = envs.ROOT / "build" / "standalone" / "report.json"
 REFRESH_HINT = "if this change is deliberate: make standalone ARGS=--update-baseline"
 
 
@@ -58,13 +49,13 @@ def _cli(venv: Path, env: dict[str, str], work: Path) -> dict[str, Any]:
     }
 
 
-def observe(python: str, wheel: Path | None, root: Path) -> dict[str, Any]:
+def observe(python: str, root: Path) -> dict[str, Any]:
     """Everything one run sees, built and installed under ``root``."""
     home, work, net_log = root / "home", root / "work", root / "network.log"
     home.mkdir()
     work.mkdir()
     probes = envs.copy_probes(work)
-    wheel = wheel or envs.build_wheel(root / "wheel")
+    wheel = envs.build_wheel(root / "wheel")
     venvs = {"base": root / "base", "mcp": root / "mcp"}
     base = envs.make_venv(venvs["base"], python, str(wheel))
     env = envs.scrubbed_env(venvs["base"], home, net_log)
@@ -99,24 +90,22 @@ def judge(observed: dict[str, Any], update: bool, path: Path = BASELINE) -> tupl
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--python", default="3.11", help="interpreter for the clean venvs (default: 3.11)")
-    parser.add_argument("--wheel", type=Path, help="check this wheel instead of building one")
-    parser.add_argument("--report", type=Path, default=DEFAULT_REPORT, help="where to write the JSON report")
     parser.add_argument("--update-baseline", action="store_true", help="rewrite baseline.json from this run")
     args = parser.parse_args(argv)
     try:
         with tempfile.TemporaryDirectory(prefix="webrouter-standalone-") as root:
-            observed = observe(args.python, args.wheel, Path(root).resolve())
+            observed = observe(args.python, Path(root).resolve())
         failures, notes = judge(observed, args.update_baseline)
     except Exception as error:  # still write the report CI keeps, holding what went wrong
         observed, failures, notes = {}, [f"the run stopped: {type(error).__name__}: {error}"], []
-    args.report.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
     report = {"failures": failures, "notes": notes, "observed": observed}
-    args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    REPORT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     for line in failures:
         print(f"FAIL: {line}")
     for line in notes:
         print(f"note: {line}")
-    print(f"standalone check {'failed' if failures else 'passed'}; report: {args.report}")
+    print(f"standalone check {'failed' if failures else 'passed'}; report: {REPORT}")
     return 1 if failures else 0
 
 

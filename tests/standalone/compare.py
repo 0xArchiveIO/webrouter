@@ -1,10 +1,4 @@
-"""Judge a standalone run: the rules that always hold, then what changed against the committed baseline.
-
-``invariants`` fails a run that shows the Gateway, a server dependency, a network attempt or saved state.
-``against_baseline`` fails what would break a caller -- an error type, tool, entry point or extra gone, a new
-base dependency -- and notes additions, which need no baseline refresh to pass. The public API itself is
-diffed by ``griffe check`` (see the ``standalone`` make target).
-"""
+"""Judge a standalone run: the rules that always hold, then what changed against ``baseline.json``."""
 
 from __future__ import annotations
 
