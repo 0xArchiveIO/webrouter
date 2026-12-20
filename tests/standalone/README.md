@@ -1,8 +1,9 @@
 # Standalone compatibility check
 
 `make standalone` checks that the library works on its own, as a user installs it: the built wheel in a
-clean environment, with no checkout, credentials, network or server around it. Every pull request runs it
-(`.github/workflows/standalone.yml`, on the oldest and the newest supported Python).
+clean environment, with no checkout, credentials, network or server around it. Every push and pull request runs it
+(`.github/workflows/standalone.yml`, on the oldest and the newest supported Python), called from CI, so a
+failure fails the required `CI` check.
 
 ## What it does
 
