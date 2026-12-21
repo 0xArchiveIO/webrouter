@@ -8,8 +8,10 @@ ledger needs, and DDL runs inside the transaction, so a failed migration leaves 
 
 from __future__ import annotations
 
+import inspect
 from typing import Any
 
+import pg8000
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.engine import URL
 
@@ -18,6 +20,7 @@ from web_router_gateway.storage.tls import postgres_connect_args
 from web_router_gateway.storage.url import is_sqlite
 
 BUSY_TIMEOUT_MS = 30_000
+_PG8000_OPTIONS = frozenset(inspect.signature(pg8000.connect).parameters)
 MSG_BAD_OPTION = "database.url sets an option the database driver cannot use; check the URL's query string"
 MSG_NO_WAL = "SQLite refused WAL mode (it reports {mode!r}): keep the database on a local file system"
 
@@ -33,6 +36,8 @@ def create_store_engine(url: URL) -> Engine:
 def _create(url: URL) -> Engine:
     if not is_sqlite(url):
         url, connect_args = postgres_connect_args(url)
+        if set(url.query) - _PG8000_OPTIONS:  # pg8000 would raise TypeError only at the first connect
+            raise GatewayStoreError(MSG_BAD_OPTION)
         return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
     engine = create_engine(url, connect_args={"timeout": BUSY_TIMEOUT_MS / 1000})
     event.listen(engine, "connect", sqlite_connect)

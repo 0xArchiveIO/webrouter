@@ -29,10 +29,15 @@ def test_a_connection_that_refuses_wal_is_refused() -> None:
         connection.close()
 
 
-def test_a_bad_sqlite_option_gets_a_clean_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "url",
+    ["sqlite:///{tmp}/gw.sqlite3?timeout=MARK", "postgresql://gw@127.0.0.1:1/gw?MARK=1"],
+    ids=["sqlite-bad-value", "postgres-unknown-option"],
+)
+def test_a_bad_option_gets_a_clean_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], url: str
 ) -> None:
-    monkeypatch.setenv("WEB_ROUTER_GATEWAY_DATABASE_URL", f"sqlite:///{tmp_path / 'gw.sqlite3'}?timeout=MARK")
+    monkeypatch.setenv("WEB_ROUTER_GATEWAY_DATABASE_URL", url.format(tmp=tmp_path))
     assert main(["migrate"]) == EXIT_STORE
     err = capsys.readouterr().err
     assert "option the database driver cannot use" in err
