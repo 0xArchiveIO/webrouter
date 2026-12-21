@@ -9,6 +9,7 @@ from web_router_gateway.config import load_config
 from web_router_gateway.constants import PROG
 from web_router_gateway.storage.errors import GatewayStoreError
 from web_router_gateway.storage.store import open_store
+from web_router_gateway.storage.url import describe
 
 EXIT_STORE = 1
 HELP = (
@@ -21,7 +22,7 @@ def run_migrate(args: argparse.Namespace) -> int:
     loaded = load_config(args.config)
     try:
         with open_store(loaded.config, migrate_schema=True) as store:
-            where = store.url.render_as_string(hide_password=True)
+            where = describe(store.url)
             version = store.state.schema_version
             if store.migrated:
                 print(f"{PROG}: migrated {where} to schema version {version}")

@@ -65,3 +65,9 @@ def sqlite_path(url: URL) -> Path:
     """The canonical database file: symlinks resolved, so two spellings of one file share one owner."""
     assert url.database is not None  # normalize() refuses a SQLite URL without a file
     return Path(url.database).expanduser().resolve()
+
+
+def describe(url: URL) -> str:
+    """A safe name for logs: backend, host and database only, never credentials or the query string."""
+    where = f" on {url.host}" if url.host else ""
+    return f"the {url.get_backend_name()} database {url.database}{where}"

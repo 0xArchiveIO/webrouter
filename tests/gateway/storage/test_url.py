@@ -9,7 +9,7 @@ import pytest
 from web_router_gateway.config import GatewayConfig
 from web_router_gateway.errors import GatewayConfigError
 from web_router_gateway.storage import GatewayStoreError
-from web_router_gateway.storage.url import database_url, normalize
+from web_router_gateway.storage.url import database_url, describe, normalize
 
 SECRET = "s3cret-pass"
 
@@ -74,3 +74,8 @@ def test_refused_urls_never_echo_the_secret(given: str, message: str) -> None:
     with pytest.raises(GatewayStoreError, match=message) as caught:
         database_url(_config("env:DB"), {"DB": given})
     assert SECRET not in str(caught.value)
+
+
+def test_describe_names_backend_host_and_database_only() -> None:
+    url = normalize(f"postgresql://gw:{SECRET}@db.example.com:5432/gw?password={SECRET}&sslmode=require")
+    assert describe(url) == "the postgresql database gw on db.example.com"
