@@ -68,3 +68,23 @@ def test_the_session_fixture_fails_rather_than_skips_when_required(no_server: py
 def test_the_session_fixture_skips_locally_naming_the_variable(no_server: pytest.MonkeyPatch) -> None:
     with pytest.raises(pytest.skip.Exception, match=postgres.URL_VARIABLE):
         next(postgres.session_server())
+
+
+def test_the_probe_retries_until_the_server_accepts(no_server: pytest.MonkeyPatch) -> None:
+    no_server.setattr(postgres.time, "sleep", lambda _seconds: None)
+    refusals = [ConnectionRefusedError(), ConnectionRefusedError()]
+
+    def probe() -> None:
+        if refusals:
+            raise refusals.pop()
+
+    postgres.retry_connect(probe, deadline=float("inf"))
+    assert refusals == []
+
+
+def test_the_probe_gives_up_past_its_deadline(no_server: pytest.MonkeyPatch) -> None:
+    def probe() -> None:
+        raise ConnectionRefusedError
+
+    with pytest.raises(ConnectionRefusedError):
+        postgres.retry_connect(probe, deadline=0.0)

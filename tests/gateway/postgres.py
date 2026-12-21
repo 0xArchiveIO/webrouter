@@ -1,4 +1,4 @@
-"""Find a PostgreSQL server for the Gateway tests, or say why there is none.
+"""Find a PostgreSQL server for every Gateway test suite (storage, accounting), or say why there is none.
 
 In order: ``WEBROUTER_TEST_POSTGRES_URL`` names a server to use; otherwise a
 throwaway container is started when ``WEBROUTER_TEST_POSTGRES=docker`` is set or
@@ -6,6 +6,9 @@ when running in CI (``CI`` set, as GitHub Actions does). With neither, the
 PostgreSQL tests skip. Once a container is asked for, missing Docker or a
 container that does not start fails the run, so CI never loses the PostgreSQL
 half without saying so.
+
+A server of your own must be PostgreSQL 13 or newer (``DROP DATABASE ... WITH (FORCE)``), and
+``engine`` passes no TLS settings, so leave ``sslmode`` off the URL.
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ import shutil
 import subprocess
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 
 import pytest
@@ -63,17 +66,22 @@ def _docker(*args: str) -> str:
     return done.stdout.strip()
 
 
+def retry_connect(probe: Callable[[], None], deadline: float) -> None:
+    """Call ``probe`` until it connects; past ``deadline``, its last error propagates."""
+    while True:
+        try:
+            probe()
+            return
+        except (DBAPIError, OSError):
+            if time.monotonic() > deadline:
+                raise
+        time.sleep(0.5)
+
+
 def _wait_until_accepting(url: str, deadline: float) -> None:
     probe = engine(url)
     try:
-        while True:
-            try:
-                probe.connect().close()
-                return
-            except (DBAPIError, OSError):
-                if time.monotonic() > deadline:
-                    raise
-                time.sleep(0.5)
+        retry_connect(lambda: probe.connect().close(), deadline)
     finally:
         probe.dispose()
 

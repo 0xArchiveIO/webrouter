@@ -1,7 +1,8 @@
 """Storage tests run once on SQLite and once on PostgreSQL, each on an empty store of its own.
 
 ``tests.gateway.postgres`` finds the PostgreSQL server: the one ``WEBROUTER_TEST_POSTGRES_URL`` names,
-or a throwaway container in CI. Each test gets a fresh database on it, dropped afterwards.
+or a throwaway container in CI, shared with the other suites through ``postgres_url``. Each test gets a
+fresh database on it, dropped afterwards.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.gateway.postgres import scratch_database, session_server
+from tests.gateway.postgres import scratch_database
 from web_router_gateway.config import GatewayConfig
 
 DATABASE_VARIABLE = "GW_TEST_DATABASE_URL"
@@ -25,11 +26,6 @@ class Target:
     dialect: str
     config: GatewayConfig
     environ: dict[str, str]
-
-
-@pytest.fixture(scope="session")
-def postgres_url() -> Iterator[str]:
-    yield from session_server()
 
 
 @pytest.fixture
