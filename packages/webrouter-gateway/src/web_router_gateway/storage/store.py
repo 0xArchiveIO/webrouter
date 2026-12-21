@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from types import TracebackType
 
 from sqlalchemy import Engine
@@ -56,7 +57,12 @@ def open_store(
     closes. With ``migrate_schema``, pending revisions run first; otherwise an outdated schema is refused.
     """
     url = database_url(config, environ)
-    owner = _own(url) if is_sqlite(url) else None
+    owner: SqliteOwner | None = None
+    if is_sqlite(url):
+        # Lock and open one resolved file, so a symlink repointed later cannot swap the database.
+        path = sqlite_path(url)
+        url = url.set(database=str(path))
+        owner = _own(path)
     engine: Engine | None = None
     try:
         engine = create_store_engine(url)
@@ -74,8 +80,7 @@ def open_store(
         raise
 
 
-def _own(url: URL) -> SqliteOwner:
-    path = sqlite_path(url)
+def _own(path: Path) -> SqliteOwner:
     try:
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         return acquire(path)
