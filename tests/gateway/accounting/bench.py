@@ -86,8 +86,10 @@ def main() -> None:
     try:
         with server.server() as url:
             _postgres(url)
-    except (server.Unavailable, server.Required) as reason:
+    except server.Unavailable as reason:
         print(f"postgres   skipped: {reason}")
+    except server.Required as reason:
+        raise SystemExit(f"postgres   cannot run: {reason}") from None
 
 
 if __name__ == "__main__":
