@@ -16,12 +16,6 @@ def no_server(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     return monkeypatch
 
 
-def test_a_named_server_is_used_as_is(no_server: pytest.MonkeyPatch) -> None:
-    no_server.setenv(postgres.URL_VARIABLE, "postgresql://localhost:5432/postgres")
-    with postgres.server() as url:
-        assert url == "postgresql://localhost:5432/postgres"
-
-
 def test_a_named_server_wins_over_ci_and_needs_no_docker(no_server: pytest.MonkeyPatch) -> None:
     no_server.setenv("CI", "true")
     no_server.setenv(postgres.URL_VARIABLE, "postgresql://localhost:5432/postgres")
