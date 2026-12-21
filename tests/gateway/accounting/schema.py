@@ -7,14 +7,17 @@ exactly once and rolls back with the money.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from sqlalchemy import Connection, Engine, text
 
-from tests.gateway.accounting.db import Db
+from tests.gateway.accounting.db import Db, Dialect, Store
 from web_router_gateway.budgets import SpendEvent, estimate_micros, settled_micros
 from web_router_gateway.budgets import ensure_window as _ensure_window
 from web_router_gateway.storage import migrate
 
-__all__ = ["create_schema", "ensure_window", "estimate_micros", "record", "settled_micros"]
+__all__ = ["create_schema", "ensure_window", "estimate_micros", "fresh_store", "record", "settled_micros"]
 
 _TABLES = (
     """CREATE TABLE spend_events (
@@ -41,6 +44,21 @@ def create_schema(engine: Engine) -> None:
     with engine.begin() as connection:
         for table in _TABLES:
             connection.exec_driver_sql(table.format(serial=serial))
+
+
+@contextmanager
+def fresh_store(dialect: Dialect, engine: Engine) -> Iterator[Store]:
+    """A :class:`Store` on ``engine``, migrated; its connections closed and the engine disposed on the way out."""
+    try:
+        create_schema(engine)
+        store = Store(dialect, engine)
+    except BaseException:
+        engine.dispose()
+        raise
+    try:
+        yield store
+    finally:
+        store.close()
 
 
 def record(connection: Connection, posting: SpendEvent) -> None:
