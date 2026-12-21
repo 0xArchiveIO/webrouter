@@ -1,10 +1,10 @@
-"""The HTTP refusal for each admission outcome, the Retry-After hint and the whole-chain hold."""
+"""The HTTP refusal for each admission outcome, the Retry-After hint and the per-attempt hold."""
 
 from __future__ import annotations
 
 import pytest
 
-from web_router_gateway.budgets import Admission, Outcome, Refusal, WholeChainHold, refusal
+from web_router_gateway.budgets import Admission, Outcome, PerAttemptHold, Refusal, refusal
 from web_router_gateway.budgets.outcomes import retry_after
 
 
@@ -28,19 +28,20 @@ def test_retry_after_counts_to_the_first_expiry_between_one_and_thirty_seconds(
     assert retry_after(expiry, now) == seconds
 
 
-def test_the_whole_chain_is_held_up_front() -> None:
-    assert WholeChainHold().hold_for([300, 500, 200]) == 1000
+def test_only_the_attempt_about_to_run_is_held() -> None:
+    assert PerAttemptHold().hold_for([300, 500, 200]) == 300
+    assert PerAttemptHold().hold_for([]) == 0
 
 
 def test_the_lowest_per_call_cap_limits_the_hold() -> None:
-    assert WholeChainHold().hold_for([300, 500, 200], caps=[None, 800, 600]) == 600
+    assert PerAttemptHold().hold_for([300, 500, 200], caps=[None, 280, 250]) == 250
 
 
 def test_a_used_up_cap_holds_nothing() -> None:
-    assert WholeChainHold().hold_for([300], caps=[0]) == 0
-    assert WholeChainHold().hold_for([300], caps=[-5]) == 0
+    assert PerAttemptHold().hold_for([300], caps=[0]) == 0
+    assert PerAttemptHold().hold_for([300], caps=[-5]) == 0
 
 
 def test_a_negative_estimate_is_refused() -> None:
     with pytest.raises(ValueError, match="cannot be negative"):
-        WholeChainHold().hold_for([300, -1])
+        PerAttemptHold().hold_for([300, -1])
