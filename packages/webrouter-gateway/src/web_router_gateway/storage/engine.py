@@ -27,22 +27,24 @@ MSG_NO_WAL = "SQLite refused WAL mode (it reports {mode!r}): keep the database o
 
 def create_store_engine(url: URL) -> Engine:
     """An engine for ``url``; the caller disposes of it. A bad query option is refused without echoing it."""
-    try:
-        return _create(url)
-    except (TypeError, ValueError):
-        raise GatewayStoreError(MSG_BAD_OPTION) from None
-
-
-def _create(url: URL) -> Engine:
     if not is_sqlite(url):
         url, connect_args = postgres_connect_args(url)
         if set(url.query) - _PG8000_OPTIONS:  # pg8000 would raise TypeError only at the first connect
             raise GatewayStoreError(MSG_BAD_OPTION)
         return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
+    _check_sqlite_options(url)
     engine = create_engine(url, connect_args={"timeout": BUSY_TIMEOUT_MS / 1000})
     event.listen(engine, "connect", sqlite_connect)
     event.listen(engine, "begin", _sqlite_begin)
     return engine
+
+
+def _check_sqlite_options(url: URL) -> None:
+    """Parse the query options the way the engine will, so a value it cannot use is refused cleanly."""
+    try:
+        url.get_dialect()().create_connect_args(url)
+    except (TypeError, ValueError):
+        raise GatewayStoreError(MSG_BAD_OPTION) from None
 
 
 def sqlite_connect(dbapi_connection: Any, _record: Any) -> None:
