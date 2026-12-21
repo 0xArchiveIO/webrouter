@@ -49,6 +49,7 @@ def acquire(database: Path) -> SqliteOwner:
     """Own ``database`` (a canonical path) or raise :class:`GatewayStoreError` saying why not."""
     path = lock_path(database)
     # Never through a symlink: a planted link would create or lock a file somewhere else.
+    # O_NOFOLLOW is POSIX-only; on Windows the flag is 0 and this guard does not apply.
     descriptor = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     handle = os.fdopen(descriptor, "r+", encoding="utf-8")
     try:
