@@ -18,11 +18,19 @@ from web_router_gateway.storage.tls import postgres_connect_args
 from web_router_gateway.storage.url import is_sqlite
 
 BUSY_TIMEOUT_MS = 30_000
+MSG_BAD_OPTION = "database.url sets an option the database driver cannot use; check the URL's query string"
 MSG_NO_WAL = "SQLite refused WAL mode (it reports {mode!r}): keep the database on a local file system"
 
 
 def create_store_engine(url: URL) -> Engine:
-    """An engine for ``url``; the caller disposes of it."""
+    """An engine for ``url``; the caller disposes of it. A bad query option is refused without echoing it."""
+    try:
+        return _create(url)
+    except (TypeError, ValueError):
+        raise GatewayStoreError(MSG_BAD_OPTION) from None
+
+
+def _create(url: URL) -> Engine:
     if not is_sqlite(url):
         url, connect_args = postgres_connect_args(url)
         return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
