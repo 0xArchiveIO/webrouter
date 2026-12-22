@@ -98,8 +98,9 @@ that setting, the file's reference is used and the variable is ignored.
 ### Limits
 
 The `limits` section caps how many calls each virtual key and each team may run at once
-(`max_concurrency`) and start per rolling minute (`rpm`). The Gateway loads and validates it, but no
-request path applies it yet, so no call is refused over a limit today.
+(`max_concurrency`) and start per rolling minute (`rpm`). Each REST call takes its key and team
+permits before it resolves a URL or calls a provider. `webrouter-gateway up` does not serve these
+routes yet.
 
 ```yaml
 limits:
@@ -118,7 +119,7 @@ teams:
   60, default 0) for its key and team slots together. A call already over a rate is refused at once,
   and one whose rate filled while it waited is refused when its slots come free.
 - **A refusal is a 429.** It carries the code `concurrency_limited` or `rate_limited`, the scope
-  (`key` or `team`) and `retry_after` in whole seconds.
+  (`key` or `team`) and `retry_after` in whole seconds, which the `Retry-After` header repeats.
 
 ### Outbound proxy and CA
 
