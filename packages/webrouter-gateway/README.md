@@ -46,7 +46,7 @@ records are gone. A completed call's record expires 24 hours after it; a call wh
 keeps its record. Once a credential is stored in the database, the key cannot change
 (see [The master key](#the-master-key)).
 
-Its container image is built from `packages/webrouter-gateway/Dockerfile`.
+Its image is built from `packages/webrouter-gateway/Dockerfile`; [deploy/compose](../../deploy/compose/README.md) runs it on one host.
 
 ## Keys
 
