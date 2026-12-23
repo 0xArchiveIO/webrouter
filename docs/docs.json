@@ -154,7 +154,8 @@
               "integrations/librechat",
               "integrations/deeptutor",
               "integrations/ragflow",
-              "integrations/links/astrbot"
+              "integrations/links/astrbot",
+              "integrations/links/learngraph"
             ]
           },
           {
