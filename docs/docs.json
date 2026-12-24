@@ -145,6 +145,7 @@
               "integrations/gsd-core",
               "integrations/links/gpt-researcher",
               "integrations/links/hob",
+              "integrations/links/shibaclaw",
               "integrations/links/goose"
             ]
           },
