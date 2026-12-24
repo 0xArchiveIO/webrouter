@@ -297,7 +297,8 @@
         }
       },
       "notes": [
-        "History starts in May 2023. Without interval, rows are about one a minute."
+        "History starts in May 2023. Without interval, rows are about one a minute.",
+        "open_interest is in coins and counts both sides. One side in US dollars is open_interest / 2 × mark_price."
       ],
       "job": "market.history",
       "docs_url": "https://docs.0xarchive.io/rest-api/open-interest",
@@ -660,7 +661,8 @@
         }
       },
       "notes": [
-        "The first day differs by market: 0xarchive.symbols.list gives it in coverage_by_type."
+        "The first day differs by market: 0xarchive.symbols.list gives it in coverage_by_type.",
+        "open_interest is in coins and counts both sides. One side in US dollars is open_interest / 2 × mark_price."
       ],
       "job": "market.history",
       "docs_url": "https://docs.0xarchive.io/rest-api/open-interest",
@@ -922,7 +924,8 @@
         }
       },
       "notes": [
-        "History starts in August 2025."
+        "History starts in August 2025.",
+        "open_interest is one side in US dollars."
       ],
       "job": "market.history",
       "docs_url": "https://docs.0xarchive.io/rest-api/open-interest",
@@ -933,8 +936,8 @@
     },
     {
       "id": "0xarchive.symbols.list",
-      "name": "List every market and its start dates",
-      "summary": "Every market in the archive with the first date available for each kind of data. Answers without a key.",
+      "name": "List one venue family's markets and start dates",
+      "summary": "The markets of one venue family with the first date available for each kind of data. Answers without a key.",
       "kind": "read",
       "method": "GET",
       "path": "/v1/symbols",
@@ -942,12 +945,11 @@
         "exchange": {
           "in": "query",
           "type": "string",
-          "description": "Keep one venue family. The unfiltered list is large.",
+          "required": true,
+          "description": "The venue family to list. Required here because the unfiltered list is about 100 MB.",
           "enum": [
             "hyperliquid",
             "hip3",
-            "hip4",
-            "spot",
             "lighter"
           ],
           "example": "lighter"
